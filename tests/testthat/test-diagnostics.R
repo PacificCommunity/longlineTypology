@@ -36,6 +36,30 @@ test_that("clusterLabels applies cluster_reorder", {
 	expect_error(clusterLabels(m$diagnostics, 99), "available K")
 })
 
+test_that("clusterLabels converts given raw labels", {
+	m  <- mockDiagnostics()
+	k  <- names(m$diagnostics$kmeans_full)[1]
+	ro <- m$diagnostics$cluster_reorder[[k]]
+	raw <- c(ro$old[2], NA, ro$old[1])   # subset of the clusters, with an NA
+	expect_equal(clusterLabels(m$diagnostics, k, raw = raw), c(2L, NA, 1L))
+	expect_equal(clusterLabels(m$diagnostics, k, reorder = FALSE, raw = raw), as.integer(raw))
+	expect_error(clusterLabels(m$diagnostics, k, raw = 99), "not in cluster_reorder")
+	d <- m$diagnostics; d$cluster_reorder <- NULL
+	expect_error(clusterLabels(d, k, raw = raw), "No cluster_reorder")
+})
+
+test_that("older cluster_reorder stored as one data.frame is converted", {
+	m  <- mockDiagnostics()
+	k  <- names(m$diagnostics$kmeans_full)[1]
+	ro <- m$diagnostics$cluster_reorder[[k]]
+	d  <- m$diagnostics
+	d$cluster_reorder <- ro
+	d$cluster_reorder[[k]] <- ro                 # data.frame(old, new, <k> = data.frame(old, new))
+	expect_equal(clusterLabels(d, k), clusterLabels(m$diagnostics, k))
+	d$cluster_reorder <- ro                       # plain data.frame(old, new)
+	expect_equal(clusterLabels(d, k), clusterLabels(m$diagnostics, k))
+})
+
 test_that("plotPCA returns ggplots and subsamples large score sets", {
 	m <- mockDiagnostics()
 	p <- plotPCA(m$diagnostics$pca_res)
@@ -120,4 +144,17 @@ test_that("prepareClusterData is idempotent", {
 	once <- prepareClusterData(mock, "sp_hbf_latabs")
 	expect_identical(prepareClusterData(once, "sp_hbf_latabs"), once)
 	expect_true(all(once$hbf_outlier == "valid"))
+})
+
+test_that("runClustering saves the ordering criterion and the score used to rank", {
+	m  <- mockDiagnostics()
+	expect_identical(m$diagnostics$cluster_order_by, "yft_w")
+	for (k in names(m$diagnostics$kmeans_full)) {
+		ro  <- m$diagnostics$cluster_reorder[[k]]
+		raw <- m$diagnostics$cluster_k[[paste0("cluster_k", k)]]
+		expect_named(ro, c("old", "new", "yft_w"))
+		tot <- tapply(m$data$yft_w, raw, sum, na.rm = TRUE)
+		expect_equal(ro$yft_w, as.numeric(tot[as.character(ro$old)]))
+		expect_false(is.unsorted(rev(ro$yft_w)))   # decreasing: cluster 1 has the most yft_w
+	}
 })

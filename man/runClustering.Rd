@@ -60,7 +60,10 @@ to explain \code{pca_variance_threshold} of the variance).}
 \item{ncores}{Cores of the gap statistic (Unix only).}
 
 \item{order_by}{Criterion of \code{\link[=orderClusters]{orderClusters()}}, or \code{NULL} to keep the
-kmeans labels.}
+kmeans labels. The ordering is computed on all rows (not only the fit
+years) and saved as \code{cluster_reorder}: one \verb{data.frame(old, new, <order_by>)}
+per K, the last column holding the value used to rank each cluster, and
+the criterion as \code{cluster_order_by}. Read it with \code{\link[=clusterLabels]{clusterLabels()}}.}
 
 \item{seed}{Seed of the run (the caller's RNG state is restored).}
 

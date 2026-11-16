@@ -24,7 +24,40 @@ utils::globalVariables(c("cluster", "variable", "value", "metric", "m"))
 	if (length(miss))
 		stop("diagnostics is missing element(s): ", paste(miss, collapse = ", "),
 			 ". Rerun runClustering().")
+	diagnostics$cluster_reorder <- .normaliseReorder(diagnostics$cluster_reorder,
+													 names(diagnostics$kmeans_full))
 	diagnostics
+}
+
+## cluster_reorder as a named list keyed by K, each a data.frame(old, new).
+## Some older files store it as one data.frame(old, new) whose extra columns
+## hold the per-K tables (e.g. a column "7" with data.frame(old, new)): those
+## are converted. NULL stays NULL (no ordering saved).
+.normaliseReorder <- function(ro, ks) {
+	if (is.null(ro) || !is.data.frame(ro)) return(ro)
+	out <- list()
+	for (k in ks) {
+		if (is.data.frame(ro[[k]])) {
+			out[[k]] <- as.data.frame(ro[[k]])[, c("old", "new")]
+		} else if (all(c("old", "new") %in% names(ro)) && nrow(ro) == as.integer(k)) {
+			out[[k]] <- data.frame(old = ro$old, new = ro$new)
+		}
+	}
+	out
+}
+
+## Checks the old -> new table of one K: one row per cluster, `old` without
+## duplicates, `new` = 1..K.
+.checkReorder <- function(ro, k) {
+	if (is.null(ro))
+		stop("No cluster_reorder for K = ", k, " in diagnostics: rerun the clustering ",
+			 "or use reorder = FALSE.")
+	if (!is.data.frame(ro) || !all(c("old", "new") %in% names(ro)) ||
+		nrow(ro) != as.integer(k) || anyDuplicated(ro$old) ||
+		!identical(sort(as.integer(ro$new)), seq_len(as.integer(k))))
+		stop("cluster_reorder for K = ", k, " is malformed: expected data.frame(old, new) ",
+			 "with ", k, " rows and new = 1..", k, ".")
+	ro
 }
 
 ## Nearest centre by squared Euclidean distance, vectorised. Same result as
@@ -81,31 +114,50 @@ fitRows <- function(diagnostics, data) {
 
 #' Cluster labels for one K
 #'
-#' Returns the cluster of each row for a given K, from the `cluster_k<K>`
-#' columns of the diagnostics. By default the labels are the ordered ones
-#' (`diagnostics$cluster_reorder`), i.e. the labels used in the reports.
+#' Returns ordered cluster labels for a given K, using the ordering saved in
+#' the diagnostics (`diagnostics$cluster_reorder`), i.e. the labels used in
+#' the reports. The ordering is computed once, when clustering, and only read
+#' here.
+#'
+#' Without `raw`, the labels are those of the rows of the clustered dataset
+#' (`cluster_k<K>` columns of the diagnostics). With `raw`, the given raw
+#' kmeans labels are converted instead, e.g. those of another dataset assigned
+#' to the saved centroids with [assignClusters()].
 #'
 #' @inheritParams fitRows
 #' @param k Number of clusters (one of `names(diagnostics$kmeans_full)`).
 #' @param reorder Logical; use the ordered labels (`TRUE`, default) or the
 #'   raw kmeans labels.
+#' @param raw Optional integer vector of raw kmeans labels (positions of the
+#'   centroids in `diagnostics$kmeans_full[[k]]$centers`) to convert. `NULL`
+#'   (default) uses the clustered dataset. `NA` values stay `NA`.
 #'
-#' @return Integer vector, one label per row of the clustered dataset.
+#' @return Integer vector, one label per row of the clustered dataset, or per
+#'   element of `raw`.
 #'
 #' @family diagnostics
 #' @export
-clusterLabels <- function(diagnostics, k, reorder = TRUE) {
+clusterLabels <- function(diagnostics, k, reorder = TRUE, raw = NULL) {
 	diagnostics <- .asDiagnostics(diagnostics)
-	col <- paste0("cluster_k", k)
-	if (!col %in% names(diagnostics$cluster_k))
-		stop("No ", col, " in diagnostics; available K: ",
+	k <- as.character(k)
+	if (!k %in% names(diagnostics$kmeans_full))
+		stop("No K = ", k, " in diagnostics; available K: ",
 			 paste(names(diagnostics$kmeans_full), collapse = ", "))
-	raw <- as.integer(diagnostics$cluster_k[[col]])
+	from_data <- is.null(raw)
+	if (from_data) {
+		col <- paste0("cluster_k", k)
+		if (!col %in% names(diagnostics$cluster_k))
+			stop("No ", col, " in diagnostics$cluster_k.")
+		raw <- diagnostics$cluster_k[[col]]
+	}
+	raw <- as.integer(raw)
 	if (!reorder) return(raw)
-	ro <- diagnostics$cluster_reorder[[as.character(k)]]
-	if (is.null(ro)) stop("No cluster_reorder for K = ", k,
-						  "; use reorder = FALSE or rerun runClustering().")
-	if (!setequal(ro$old, unique(raw)))
+	ro  <- .checkReorder(diagnostics$cluster_reorder[[k]], k)
+	bad <- setdiff(stats::na.omit(unique(raw)), ro$old)
+	if (length(bad))
+		stop("raw label(s) ", paste(sort(bad), collapse = ", "),
+			 " not in cluster_reorder for K = ", k, " (expected 1..", k, ").")
+	if (from_data && !setequal(ro$old, unique(raw)))
 		stop("cluster_reorder for K = ", k, " does not match the cluster_k", k, " labels.")
 	as.integer(ro$new[match(raw, ro$old)])
 }

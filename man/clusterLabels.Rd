@@ -4,7 +4,7 @@
 \alias{clusterLabels}
 \title{Cluster labels for one K}
 \usage{
-clusterLabels(diagnostics, k, reorder = TRUE)
+clusterLabels(diagnostics, k, reorder = TRUE, raw = NULL)
 }
 \arguments{
 \item{diagnostics}{The diagnostics list returned by \code{\link[=runClustering]{runClustering()}},
@@ -14,14 +14,26 @@ or the path to the \code{cluster_diagnostics.RDS} file it saved.}
 
 \item{reorder}{Logical; use the ordered labels (\code{TRUE}, default) or the
 raw kmeans labels.}
+
+\item{raw}{Optional integer vector of raw kmeans labels (positions of the
+centroids in \code{diagnostics$kmeans_full[[k]]$centers}) to convert. \code{NULL}
+(default) uses the clustered dataset. \code{NA} values stay \code{NA}.}
 }
 \value{
-Integer vector, one label per row of the clustered dataset.
+Integer vector, one label per row of the clustered dataset, or per
+element of \code{raw}.
 }
 \description{
-Returns the cluster of each row for a given K, from the \verb{cluster_k<K>}
-columns of the diagnostics. By default the labels are the ordered ones
-(\code{diagnostics$cluster_reorder}), i.e. the labels used in the reports.
+Returns ordered cluster labels for a given K, using the ordering saved in
+the diagnostics (\code{diagnostics$cluster_reorder}), i.e. the labels used in
+the reports. The ordering is computed once, when clustering, and only read
+here.
+}
+\details{
+Without \code{raw}, the labels are those of the rows of the clustered dataset
+(\verb{cluster_k<K>} columns of the diagnostics). With \code{raw}, the given raw
+kmeans labels are converted instead, e.g. those of another dataset assigned
+to the saved centroids with \code{\link[=assignClusters]{assignClusters()}}.
 }
 \seealso{
 Other diagnostics:

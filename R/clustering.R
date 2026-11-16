@@ -574,6 +574,19 @@ summaryClusters <- function(df) {
 }
 
 
+## Score used by orderClusters() to rank the clusters: one value per cluster
+## of `cl` (named by cluster, sorted). yft_w: total yellowfin catch in weight;
+## yft_frac: sum(yft_n) / sum(total_n).
+.orderScore <- function(df, cl, by) {
+	g <- factor(cl, levels = sort(unique(cl)))
+	switch(by,
+		   yft_frac = vapply(split(df$yft_n,   g), sum, numeric(1)) /
+			   vapply(split(df$total_n, g), sum, numeric(1)),
+		   yft_w    = vapply(split(df$yft_w,   g), sum, numeric(1), na.rm = TRUE),
+		   stop("Unknown ordering criterion '", by, "'"))
+}
+
+
 #' Reorder clusters by descending yellowfin catch or fraction
 #'
 #' Renumbers cluster labels so that cluster 1 ranks highest on the chosen
@@ -613,12 +626,8 @@ orderClusters <- function(df, by = c("yft_w", "yft_frac")) {
 		stop("orderClusters(by = \"", by, "\"): missing column(s): ",
 			 paste(missing_cols, collapse = ", "))
 
-	lev  <- sort(unique(df$cluster))
-	g    <- factor(df$cluster, levels = lev)
-	score <- switch(by,
-					yft_frac = vapply(split(df$yft_n,   g), sum, numeric(1)) /
-						vapply(split(df$total_n, g), sum, numeric(1)),
-					yft_w    = vapply(split(df$yft_w,   g), sum, numeric(1), na.rm = TRUE))
+	lev   <- sort(unique(df$cluster))
+	score <- .orderScore(df, df$cluster, by)
 	## order() is stable: ties keep their original order
 	old_ids <- lev[order(score, decreasing = TRUE)]
 	new_ids <- seq_along(old_ids)

@@ -97,7 +97,10 @@ prepareClusterData <- function(data, scenario) {
 #' @param B Reference datasets per gap statistic replicate.
 #' @param ncores Cores of the gap statistic (Unix only).
 #' @param order_by Criterion of [orderClusters()], or `NULL` to keep the
-#'   kmeans labels.
+#'   kmeans labels. The ordering is computed on all rows (not only the fit
+#'   years) and saved as `cluster_reorder`: one `data.frame(old, new, <order_by>)`
+#'   per K, the last column holding the value used to rank each cluster, and
+#'   the criterion as `cluster_order_by`. Read it with [clusterLabels()].
 #' @param seed Seed of the run (the caller's RNG state is restored).
 #' @param verbose Print progress messages.
 #'
@@ -200,15 +203,24 @@ runClustering <- function(data, scenario, outdir = NULL,
 			raw <- .nearestCenter(pca_full, km$centers)
 			kmeans_full[[as.character(k)]] <- km
 			cluster_k[[paste0("cluster_k", k)]] <- as.integer(raw)
-			old_ids <- if (is.null(order_by)) seq_len(k) else
-				attr(orderClusters(cbind(df[, setdiff(names(df), "cluster"), drop = FALSE],
-										 cluster = raw), by = order_by), "old_ids")
-			cluster_reorder[[as.character(k)]] <- data.frame(old = old_ids,
-															 new = seq_along(old_ids))
+			## Ordering computed on all rows of df (not only the fit years); the
+			## total used to rank is saved next to it, in a column named after
+			## the criterion. Read back with clusterLabels().
+			if (is.null(order_by)) {
+				cluster_reorder[[as.character(k)]] <- data.frame(old = seq_len(k),
+																 new = seq_len(k))
+			} else {
+				old_ids <- attr(orderClusters(cbind(df[, setdiff(names(df), "cluster"), drop = FALSE],
+													cluster = raw), by = order_by), "old_ids")
+				ro <- data.frame(old = old_ids, new = seq_along(old_ids))
+				ro[[order_by]] <- .orderScore(df, raw, order_by)[as.character(old_ids)]
+				cluster_reorder[[as.character(k)]] <- ro
+			}
 		}
 		list(sample_indices = sample_indices, kmeans_res = kmeans_res, gap_stat = gap_stat,
 			 freq_df = freq_df, kmeans_full = kmeans_full, cluster_k = cluster_k,
-			 cluster_reorder = cluster_reorder)
+			 cluster_reorder = cluster_reorder,
+			 cluster_order_by = if (is.null(order_by)) NA_character_ else order_by)
 	})
 
 	pca_res$x <- NULL   # rebuilt from the data with pcaScores()
