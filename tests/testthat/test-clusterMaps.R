@@ -42,3 +42,25 @@ test_that("plotClusterMap draws maps with and without profiles", {
 	}
 	expect_error(plotClusterMap(m$data[, -3], m$cluster, "CPUE"), "E")
 })
+
+test_that("a cluster has the same colour in every plot", {
+	m <- mapData()
+	cols <- clusterColours(3)
+	dom <- ggplot2::ggplot_build(plotDominance(m$data, m$cluster, cell_size = 10))
+	expect_true(all(dom$data[[length(dom$data)]]$fill %in% cols))
+	ts <- temporalStability(rep(2000:2003, 100), m$cluster)
+	expect_setequal(unique(ggplot2::ggplot_build(plotTemporalShare(ts))$data[[1]]$fill), cols)
+	v <- plotClusterVar(m$data, c("mean_len", "mean_hbf"), m$cluster)$by_variable
+	expect_setequal(unique(ggplot2::ggplot_build(v)$data[[1]]$fill), cols)
+})
+
+test_that("plotClusterMap() leaves out the excluded length sources", {
+	m <- mapData()
+	m$data$len_source <- rep(c("a", "b"), 200)
+	p <- plotClusterMap(m$data, m$cluster, "mean_len", cell_size = 10, profiles = FALSE, len_exclude = "b")
+	ref <- m$data$len_source == "a"
+	q <- plotClusterMap(m$data[ref, ], m$cluster[ref], "mean_len", cell_size = 10, profiles = FALSE)
+	expect_equal(p$data$value, q$data$value)
+	expect_error(plotClusterMap(m$data[names(m$data) != "len_source"], m$cluster, "mean_len",
+								len_exclude = "b"), "len_source")
+})

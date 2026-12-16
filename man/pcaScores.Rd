@@ -25,6 +25,14 @@ assigning each row to the nearest saved centroid must give back
 \verb{cluster_k<K>} for every K. A mismatch means \code{data} is not the dataset the
 clustering was fitted on (other rows, other order or other processing).
 }
+\examples{
+mock <- mockLonglineData()
+diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+                      max_k = 6, B = 5, verbose = FALSE)
+dat  <- clusterData(diag, mock)
+head(pcaScores(diag, dat))
+
+}
 \seealso{
 Other diagnostics:
 \code{\link[=clusterLabels]{clusterLabels()}},

@@ -4,12 +4,13 @@
 [![R-CMD-check](https://github.com/PacificCommunity/longlineTypology/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/PacificCommunity/longlineTypology/actions/workflows/R-CMD-check.yaml)
 <!-- badges: end -->
 
-longlineTypology builds a typology of longline fishing practices: it groups
+longlineTypology builds a typology of longline fisheries: it groups
 fisheries records into clusters of similar fishing strategy (species
 composition, hooks between floats, fish length, area) with a PCA followed by
 k-means, the number of clusters being chosen with the gap statistic. It is
-designed for catch-effort and length-frequency data in the format produced by
-the `seafisheries` package, though any data in that format can be used.
+designed for effort and catch, and length-frequency data in the format produced
+by the [seafisheries](https://github.com/PacificCommunity/seafisheries) package,
+though any data in that format can be used (see [Input data](#input-data)).
 
 ## Installation
 
@@ -21,27 +22,36 @@ be able to open the vignette after installation:
 remotes::install_github("PacificCommunity/longlineTypology", build_vignettes = TRUE)
 ```
 
-## Vignette
-
-The vignette walks through the clustering step by step on a small simulated
-dataset (`mockLonglineData()`):
+## Vignettes
 
 ``` r
-browseVignettes("longlineTypology")                   # list, in the browser
-vignette("clusters", package = "longlineTypology")    # open it directly
+vignette("longlineTypology")   # getting started: from a data file to the reports
+vignette("clusters")           # the clustering method, step by step
 ```
 
 If R says the vignette is not found, the package was installed without
-`build_vignettes = TRUE`. The source is also in the repository at
-`vignettes/clusters.Rmd`; it can be rendered on your own data by changing its
-parameters:
+`build_vignettes = TRUE`. The sources are in the `vignettes/` folder.
 
-``` r
-rmarkdown::render("vignettes/clusters.Rmd",
-                  params = list(scenario  = "sp_hbf_latabs",
-                                data_path = "path/to/LL_EC_LF.RDS",
-                                outdir    = "cluster_outputs/"))
-```
+## Input data
+
+One row per set, or per vessel, month and cell, with these columns:
+
+| Column | Content | Needed for |
+|--------|---------|------------|
+| `ymd` | date (`Date`) | everything |
+| `yft_n`, `bet_n`, `alb_n`, `skj_n`, `oth_n` | catch in number | species tokens of the scenario |
+| `yft_w` | yellowfin catch in weight | order of the clusters (default) |
+| `E` | effort | reports, CPUE |
+| `latitude`, `longitude` | position (longitude 0 to 360) | reports, `lat`, `lon` |
+| `latAbs` | absolute latitude | `latabs` |
+| `mean_hbf`, `hbf_outlier` | hooks between floats; `"valid"` marks the values used | reports, `hbf` |
+| `mean_len`, `len_source` | mean length (cm) and its origin | reports, `len` |
+| `flag` | flag of the vessel | reports |
+
+`mockLonglineData()` gives an example. Missing lengths are always left out. Every
+other length is used, and the origins are printed; leave some out with
+`len_exclude`, e.g. `len_exclude = "aggregated_allyear"`, in `runClustering()`,
+`clusterReport()` or `breakpointReport()`.
 
 ## Mock data
 
@@ -59,7 +69,7 @@ attr(mock_bp, "events")                          # what was planted, where and w
 ```
 
 With `breakpoints = TRUE`, six changes are planted, one for each label of the
-breakpoint analysis (see `?mockLonglineData`):
+breakpoint analysis (`mockEvents()` lists them, see also `?mockLonglineData`):
 
 | Change | Strategy | Start | Expected label |
 |--------|----------|-------|----------------|
@@ -72,7 +82,9 @@ breakpoint analysis (see `?mockLonglineData`):
 
 Cluster numbers follow the clustering (ordered by yellowfin catch), not the
 order of the strategies. The analysis also finds a few changes that were not
-planted: false alarms of the method on autocorrelated series.
+planted: false alarms of the method on autocorrelated series. The strategies are
+more distinct than real ones: the mock data show how to use the package, not how
+the method copes with overlapping fisheries.
 
 ## Basic example
 
@@ -94,7 +106,8 @@ clusterReport("mock_outputs/cluster_diagnostics.RDS", k = 4, output_file = "mock
 
 ## Breakpoint example
 
-The same steps on the mock data with planted changes, then the breakpoint
+The same steps on the mock data with planted changes (with 3 components, so that
+the four simulated strategies come out as K = 4), then the breakpoint
 report for K = 4: all cluster series with the changes found, and a detailed
 section for each change labelled `switch`, `unexplained` or `ambiguous`.
 
@@ -102,7 +115,7 @@ section for each change labelled `switch`, `unexplained` or `ambiguous`.
 saveRDS(mockLonglineData(breakpoints = TRUE), "mock_bp.RDS")
 
 diag_bp <- runClustering("mock_bp.RDS", scenario = "sp_hbf_latabs", outdir = "mock_bp_outputs",
-                         sample_no = 1000, kmeans_set = 5, max_k = 8, B = 10)
+                         n_pc = 3, sample_no = 1000, kmeans_set = 5, max_k = 8, B = 10)
 
 clusterReport(diag_bp, k = 4, output_file = "mock_bp_cluster_report.pdf")
 breakpointReport(diag_bp, k = 4, output_file = "mock_bp_breakpoint_report.pdf")
@@ -116,6 +129,8 @@ breakpointReport(diag_bp, k = 4, cards = "all", output_file = "mock_bp_all_chang
 - `scenario` selects the clustering variables (see `?selectScenario`): e.g.
   `sp` = yellowfin, bigeye, albacore and other species fractions, `hbf` = hooks
   between floats, `latabs` = absolute latitude.
+- The clustering uses the first 4 principal components by default (`n_pc`); see
+  `vignette("clusters")`.
 - The default `sample_no` (20000) is sized for real data; lower it for small
   datasets such as the mock data.
 - Give `runClustering()` the **path** to the data file, so the reports can find
@@ -137,4 +152,11 @@ The plots of the reports are also available as functions (`plotPCA()`,
 dat <- clusterData(diag)                       # the clustered data
 plotGapSet(diag$gap_stat)
 plotClusterVar(dat, diag$pca_select, clusterLabels(diag, k = 4))
+clusterTable(dat, clusterLabels(diag, k = 4))  # size, catch, HBF, length and latitude
 ```
+
+## Citation
+
+`citation("longlineTypology")` gives the reference of the package. The method is
+described in the manuscript "A typology of tuna longline fisheries for use in
+population dynamics models".

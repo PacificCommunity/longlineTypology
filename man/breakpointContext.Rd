@@ -50,6 +50,17 @@ spatial tables, the changes found and the settings used. Settings have
 the same names and defaults as in \code{\link[=analyseClusterBreakpoints]{analyseClusterBreakpoints()}} and
 \code{\link[=analyseBreakpoints]{analyseBreakpoints()}}.
 }
+\examples{
+\dontrun{
+mock <- mockLonglineData(breakpoints = TRUE)
+mock$cluster <- match(mock$mock_strategy, unique(mock$mock_strategy))
+mock$date    <- mock$ymd
+ts  <- aggregateClusterTimeSeries(mock)
+ctx <- breakpointContext(ts, mock)
+ctx$bp
+}
+
+}
 \seealso{
 Other breakpoint analysis:
 \code{\link[=aggregateClusterTimeSeries]{aggregateClusterTimeSeries()}},

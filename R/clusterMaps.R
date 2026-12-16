@@ -31,6 +31,10 @@ clusterColours <- function(k) {
 
 # ---- internal helpers ------------------------------------------------------------
 
+## Colours of the clusters present in `cluster` (integer labels), the same for
+## a given label in every plot.
+.clusterPalette <- function(cluster) clusterColours(max(as.integer(as.character(cluster)), na.rm = TRUE))
+
 .squish <- function(x, range = c(0, 1), only.finite = TRUE) {
 	ok <- is.finite(x)
 	x[ok] <- pmin(pmax(x[ok], range[1]), range[2])
@@ -74,11 +78,11 @@ clusterColours <- function(k) {
 
 ## Rows used for each variable, and its value per group:
 ## CPUE = sum(yft_n) / sum(E); mean_len weighted by yft_n; mean_hbf row mean
-.mapRows <- function(data, variable) {
+.mapRows <- function(data, variable, len_exclude = NULL) {
 	ok <- switch(variable,
 		CPUE     = !is.na(data$yft_n) & !is.na(data$E),
 		mean_len = !is.na(data$mean_len) & !is.na(data$yft_n) & data$yft_n > 0 &
-			(if ("len_source" %in% names(data)) !data$len_source %in% "imputed" else TRUE),
+			(if (length(len_exclude)) !data$len_source %in% len_exclude else TRUE),
 		mean_hbf = !is.na(data$mean_hbf) &
 			(if ("hbf_outlier" %in% names(data)) data$hbf_outlier %in% "valid" else TRUE),
 		stop("variable must be CPUE, mean_len or mean_hbf"))
@@ -123,6 +127,11 @@ clusterColours <- function(k) {
 #'
 #' @return A ggplot object.
 #'
+#' @examples
+#' mock <- mockLonglineData()
+#' cl   <- match(mock$mock_strategy, unique(mock$mock_strategy))
+#' plotDominance(mock, cl)
+#'
 #' @family cluster maps
 #' @export
 plotDominance <- function(data, cluster, weight = "E", cell_size = 5, xlim = NULL, ylim = NULL) {
@@ -156,6 +165,11 @@ plotDominance <- function(data, cluster, weight = "E", cell_size = 5, xlim = NUL
 #'
 #' @return A ggplot object.
 #'
+#' @examples
+#' mock <- mockLonglineData()
+#' cl   <- match(mock$mock_strategy, unique(mock$mock_strategy))
+#' plotClusterShare(mock, cl, cell_size = 5)
+#'
 #' @family cluster maps
 #' @export
 plotClusterShare <- function(data, cluster, weight = "E", cell_size = 1, ncol = 2,
@@ -188,8 +202,8 @@ plotClusterShare <- function(data, cluster, weight = "E", cell_size = 1, ncol = 
 #' each band.
 #'
 #' Values per cell: CPUE = `sum(yft_n) / sum(E)` (all rows); mean length
-#' weighted by `yft_n` (rows with yellowfin catch, imputed lengths left out
-#' when `len_source` is present); mean HBF = row mean (valid HBF only when
+#' weighted by `yft_n` (rows with a length and yellowfin catch, sources in
+#' `len_exclude` left out); mean HBF = row mean (valid HBF only when
 #' `hbf_outlier` is present).
 #'
 #' @inheritParams plotDominance
@@ -202,16 +216,24 @@ plotClusterShare <- function(data, cluster, weight = "E", cell_size = 1, ncol = 
 #' @param clusters Clusters drawn (all by default). The colour scale is
 #'   still computed from all clusters, so maps drawn in several groups share
 #'   one scale.
+#' @param len_exclude Values of `len_source` whose lengths are left out of
+#'   the mean length maps. `NULL` (default) uses every length.
 #' @param profiles Add longitude and latitude profiles (needs `patchwork`).
 #' @param ncol Maps per row.
 #'
 #' @return A ggplot object, or a patchwork object with `profiles = TRUE`.
 #'
+#' @examples
+#' mock <- mockLonglineData()
+#' cl   <- match(mock$mock_strategy, unique(mock$mock_strategy))
+#' plotClusterMap(mock, cl, "mean_len", cell_size = 5, profiles = FALSE,
+#'                len_exclude = "aggregated_allyear")
+#'
 #' @family cluster maps
 #' @export
 plotClusterMap <- function(data, cluster, variable = c("CPUE", "mean_len", "mean_hbf"),
 						   cell_size = 1, limits = NULL, trans = "identity", clusters = NULL,
-						   profiles = TRUE, ncol = 2, xlim = NULL, ylim = NULL) {
+						   profiles = TRUE, ncol = 2, xlim = NULL, ylim = NULL, len_exclude = NULL) {
 	variable <- match.arg(variable)
 	need <- c("longitude", "latitude", switch(variable, CPUE = c("yft_n", "E"),
 											  mean_len = c("mean_len", "yft_n"), mean_hbf = "mean_hbf"))
@@ -220,7 +242,7 @@ plotClusterMap <- function(data, cluster, variable = c("CPUE", "mean_len", "mean
 		message("plotClusterMap(): profiles need the 'patchwork' package; drawing maps only.")
 		profiles <- FALSE
 	}
-	ok  <- .mapRows(data, variable)
+	ok  <- .mapRows(data, variable, .checkLenExclude(data, len_exclude))
 	d   <- data[ok, , drop = FALSE]
 	cl  <- as.integer(cluster[ok])
 	k   <- max(as.integer(cluster), na.rm = TRUE)

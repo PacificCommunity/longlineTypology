@@ -28,6 +28,17 @@ it). By default a variable is rescaled over its range; \code{limits} sets
 another range for some variables (values outside are clamped), e.g. to
 stop a few extreme values from squashing the boxes.
 }
+\examples{
+mock <- mockLonglineData()
+diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+                      max_k = 6, B = 5, verbose = FALSE)
+dat  <- clusterData(diag, mock)
+k    <- names(diag$kmeans_full)[1]
+p <- plotClusterVar(dat, diag$pca_select, clusterLabels(diag, k))
+p$by_cluster
+p$by_variable
+
+}
 \seealso{
 Other diagnostics:
 \code{\link[=clusterLabels]{clusterLabels()}},

@@ -24,6 +24,13 @@ Returns the dataset the clustering was fitted on, prepared as in
 \code{\link[=runClustering]{runClustering()}} (\code{\link[=prepareClusterData]{prepareClusterData()}}), with rows in the same order
 as the saved cluster assignments.
 }
+\examples{
+mock <- mockLonglineData()
+diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+                      max_k = 6, B = 5, verbose = FALSE)
+nrow(clusterData(diag, mock))
+
+}
 \seealso{
 Other clustering pipeline:
 \code{\link[=prepareClusterData]{prepareClusterData()}},

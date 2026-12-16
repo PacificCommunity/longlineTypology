@@ -8,9 +8,10 @@ runClustering(
   data,
   scenario,
   outdir = NULL,
-  n_pc = 0,
+  n_pc = 4,
   pca_method = c("n_components", "threshold"),
   pca_variance_threshold = 0.7,
+  len_exclude = NULL,
   fit_years = c(1990, 2022),
   sample_no = 20000,
   kmeans_set = 15,
@@ -35,14 +36,21 @@ checksum are stored in the diagnostics, so \code{\link[=clusterData]{clusterData
 \item{outdir}{Folder where \code{cluster_diagnostics.RDS} is written (created
 if needed). \code{NULL} (default) writes nothing.}
 
-\item{n_pc}{Number of principal components kept. \code{0} (default) uses
-\code{pca_method}.}
+\item{n_pc}{Number of principal components kept (default 4), reduced to
+the number of components with a non-zero variance if the scenario has
+fewer. \code{0} chooses the number with \code{pca_method} instead.}
 
-\item{pca_method}{\code{"n_components"} (number of species in the scenario
+\item{pca_method}{Used when \code{n_pc = 0}, or when it is given without
+\code{n_pc}: \code{"n_components"} (number of species in the scenario
 minus one, \code{\link[=nSpeciesComponents]{nSpeciesComponents()}}) or \code{"threshold"} (enough components
 to explain \code{pca_variance_threshold} of the variance).}
 
 \item{pca_variance_threshold}{Used when \code{pca_method = "threshold"}.}
+
+\item{len_exclude}{Values of \code{len_source} whose lengths are not used
+(\code{\link[=prepareClusterData]{prepareClusterData()}}). \code{NULL} (default) uses every length that is not
+missing. Saved in the diagnostics, and applied by default by
+\code{\link[=clusterReport]{clusterReport()}} and \code{\link[=breakpointReport]{breakpointReport()}}.}
 
 \item{fit_years}{Years used to fit the scaling, the PCA and kmeans,
 \code{c(first, last)}. Rows outside are only assigned to the clusters.}
@@ -67,7 +75,7 @@ the criterion as \code{cluster_order_by}. Read it with \code{\link[=clusterLabel
 
 \item{seed}{Seed of the run (the caller's RNG state is restored).}
 
-\item{verbose}{Print progress messages.}
+\item{verbose}{Print progress messages, including the length sources used.}
 }
 \value{
 The diagnostics list (invisibly when \code{outdir} is given). Besides
@@ -91,11 +99,12 @@ the fit years and assigns every row to the nearest centroid;
 }
 }
 \examples{
-\dontrun{
 mock <- tempfile(fileext = ".RDS")
 saveRDS(mockLonglineData(), mock)
-diag <- runClustering(mock, "sp_hbf_latabs", outdir = "mock_outputs",
-                      sample_no = 100, max_k = 10)
+diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+                      max_k = 6, B = 5)
+diag$freq_df
+\dontrun{
 clusterReport(diag, output_file = "mock_report.pdf")
 }
 

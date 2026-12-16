@@ -7,8 +7,8 @@
 clusterReport(
   diagnostics,
   data = NULL,
-  sections = c("pca", "gap", "centroids", "jaccard", "silhouette", "varimp", "vardist",
-    "temporal", "dominance", "maps", "breakpoints"),
+  sections = c("settings", "pca", "gap", "summary", "centroids", "jaccard", "silhouette",
+    "varimp", "vardist", "temporal", "dominance", "maps", "breakpoints"),
   k = NULL,
   output_file = "cluster_report.pdf",
   subsample_size = 3000,
@@ -23,7 +23,9 @@ clusterReport(
   map_per_fig = 6,
   var_limits = NULL,
   title = "Clustering diagnostics report",
-  quiet = TRUE
+  quiet = TRUE,
+  len_exclude = NULL,
+  top_n = 12
 )
 }
 \arguments{
@@ -34,7 +36,7 @@ or the path to the \code{cluster_diagnostics.RDS} file it saved.}
 \code{diagnostics$data_path}, or the data given to \code{\link[=runClustering]{runClustering()}} (data
 frame or path). Prepared with \code{\link[=clusterData]{clusterData()}} in both cases.}
 
-\item{sections}{Sections to include (see Details).}
+\item{sections}{Sections to include (see Details). Default: all.}
 
 \item{k}{Values of K reported in the per-K sections. \code{NULL} (default)
 reports every K of the diagnostics.}
@@ -72,6 +74,14 @@ split over several figures sharing one colour scale).}
 \item{title}{Title of the report.}
 
 \item{quiet}{Passed to \code{\link[rmarkdown:render]{rmarkdown::render()}}.}
+
+\item{len_exclude}{Values of \code{len_source} whose lengths are left out of
+the tables, the mean length maps and the mean length series. \code{NULL}
+(default): those excluded from the clustering (\code{len_exclude} of
+\code{\link[=runClustering]{runClustering()}}). \code{character(0)} uses every length. The sources used
+are printed and written in the report.}
+
+\item{top_n}{Flags listed in the flag table; the others are summed.}
 }
 \value{
 The path of the PDF, invisibly.
@@ -85,10 +95,15 @@ the \code{"varimp"} section also needs \code{randomForest}.
 \details{
 Sections, in report order:
 \describe{
+\item{\code{"settings"}}{data file, length sources, package version and
+settings of the clustering.}
 \item{\code{"pca"}}{loadings table, scree plot, correlation circle and score
 scatter of all rows (\code{\link[=plotPCA]{plotPCA()}}).}
 \item{\code{"gap"}}{gap profiles of the replicates (\code{\link[=plotGapSet]{plotGapSet()}}) and the
 number of replicates selecting each K.}
+\item{\code{"summary"}}{per K, size, catch composition, HBF, length,
+latitude and years of each cluster (\code{\link[=clusterTable]{clusterTable()}}) and its flags
+(\code{\link[=clusterGroupTable]{clusterGroupTable()}}), fit years.}
 \item{\code{"centroids"}}{per K, variability of the replicate centroids
 around the full-fit centroids (\code{\link[=centroidVariability]{centroidVariability()}}).}
 \item{\code{"jaccard"}}{per K, Jaccard stability of each cluster across the

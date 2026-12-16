@@ -14,9 +14,9 @@ utils::globalVariables(c("label", "end_plot", "start_date"))
 #' `cluster` (ordered labels of [clusterLabels()] for K = `k`), `date`
 #' (copy of `ymd`) and `year`.
 #'
-#' Imputed values are set to `NA` (unless `use_imputed = TRUE`): lengths with
-#' `len_source == "imputed"` and HBF with `hbf_outlier != "valid"`. These are
-#' the values [aggregateClusterTimeSeries()] leaves out of the series, so
+#' Values that are not used are set to `NA`: lengths whose `len_source` is in
+#' `len_exclude`, and HBF with `hbf_outlier != "valid"` (unless
+#' `use_imputed = TRUE`). These values are left out of the series, so
 #' every table computed from these rows describes the values behind the
 #' series. The rows themselves are kept: CPUE, flags and positions use them.
 #'
@@ -24,24 +24,42 @@ utils::globalVariables(c("label", "end_plot", "start_date"))
 #' @param k Number of clusters (one of `names(diagnostics$kmeans_full)`).
 #' @param data `NULL` (default) to reload the data from
 #'   `diagnostics$data_path`, or the data given to [runClustering()].
-#' @param use_imputed Keep imputed lengths and HBF. Default `FALSE`.
+#' @param use_imputed Keep the HBF values with `hbf_outlier != "valid"`.
+#'   Default `FALSE`.
+#' @param len_exclude Values of `len_source` whose lengths are not used, e.g.
+#'   `"aggregated_allyear"`. `NULL` (default): those excluded from the
+#'   clustering (`len_exclude` of [runClustering()]). `character(0)` uses
+#'   every length.
+#' @param verbose Print the length sources used. Default `TRUE`.
 #'
 #' @return A data frame: the fit-year rows with `cluster`, `date` and `year`.
+#'   Attribute `"len_sources"` describes the length sources used.
+#'
+#' @examples
+#' mock <- mockLonglineData()
+#' diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+#'                       max_k = 6, B = 5, verbose = FALSE)
+#' k    <- names(diag$kmeans_full)[1]
+#' bd <- breakpointData(diag, k, mock, len_exclude = "aggregated_allyear")
 #'
 #' @family breakpoint report
 #' @export
-breakpointData <- function(diagnostics, k, data = NULL, use_imputed = FALSE) {
+breakpointData <- function(diagnostics, k, data = NULL, use_imputed = FALSE, len_exclude = NULL,
+						   verbose = TRUE) {
 	diagnostics <- .asDiagnostics(diagnostics)
 	data <- clusterData(diagnostics, data)
 	data$cluster <- clusterLabels(diagnostics, k)
 	data <- data[fitRows(diagnostics, data), , drop = FALSE]
 	data$date <- data$ymd
 	data$year <- as.integer(format(data$ymd, "%Y"))
-	if (!use_imputed) {
-		if ("len_source" %in% names(data))  data$mean_len[data$len_source %in% "imputed"] <- NA
-		if ("hbf_outlier" %in% names(data)) data$mean_hbf[!data$hbf_outlier %in% "valid"] <- NA
-	}
+	len_exclude <- .checkLenExclude(data, .reportLenExclude(diagnostics, len_exclude))
+	len_sources <- .lenSourceText(data, len_exclude)
+	if (verbose) message(len_sources)
+	if (length(len_exclude)) data$mean_len[data$len_source %in% len_exclude] <- NA
+	if (!use_imputed && "hbf_outlier" %in% names(data))
+		data$mean_hbf[!data$hbf_outlier %in% "valid"] <- NA
 	rownames(data) <- NULL
+	attr(data, "len_sources") <- len_sources
 	data
 }
 
@@ -74,6 +92,16 @@ breakpointData <- function(diagnostics, k, data = NULL, use_imputed = FALSE) {
 #'   number of months, and the minimum, median and maximum rows per month
 #'   and the number of empty months, counting only rows with a value of the
 #'   variable (all rows for CPUE).
+#'
+#' @examples
+#' \dontrun{
+#' mock <- mockLonglineData(breakpoints = TRUE)
+#' mock$cluster <- match(mock$mock_strategy, unique(mock$mock_strategy))
+#' mock$date    <- mock$ymd
+#' ts  <- aggregateClusterTimeSeries(mock)
+#' ctx <- breakpointContext(ts, mock)
+#' breakpointWindows(mock, inspectBreakpoint(ctx, row = ctx$bp[1, ]))$per_month
+#' }
 #'
 #' @family breakpoint report
 #' @export
@@ -123,6 +151,11 @@ breakpointWindows <- function(data, ins, cluster = ins$cluster) {
 #'   before and after, composition and within parts, sorted by the size of
 #'   their contribution), `total`, `composition` and `within`.
 #'
+#' @examples
+#' before <- data.frame(flag = c("A", "A", "B"), mean_len = c(100, 110, 130))
+#' after  <- data.frame(flag = c("A", "B", "B"), mean_len = c(105, 130, 140))
+#' decomposeChange(before, after, "mean_len")
+#'
 #' @family breakpoint report
 #' @export
 decomposeChange <- function(before, after, variable, group = "flag") {
@@ -171,6 +204,16 @@ decomposeChange <- function(before, after, variable, group = "flag") {
 #'   value before and after, `change` and `rel_change` (change relative to
 #'   the value before).
 #'
+#' @examples
+#' \dontrun{
+#' mock <- mockLonglineData(breakpoints = TRUE)
+#' mock$cluster <- match(mock$mock_strategy, unique(mock$mock_strategy))
+#' mock$date    <- mock$ymd
+#' ts  <- aggregateClusterTimeSeries(mock)
+#' ctx <- breakpointContext(ts, mock)
+#' changeAcrossClusters(mock, inspectBreakpoint(ctx, row = ctx$bp[1, ]))
+#' }
+#'
 #' @family breakpoint report
 #' @export
 changeAcrossClusters <- function(data, ins) {
@@ -200,6 +243,12 @@ changeAcrossClusters <- function(data, ins) {
 #' @param variables Variables shown.
 #'
 #' @return A ggplot object.
+#'
+#' @examples
+#' mock <- mockLonglineData()
+#' mock$cluster <- match(mock$mock_strategy, unique(mock$mock_strategy))
+#' mock$date    <- mock$ymd
+#' plotClusterBreakpoints(aggregateClusterTimeSeries(mock), NULL)
 #'
 #' @family breakpoint report
 #' @export
@@ -273,7 +322,7 @@ breakpointReport <- function(diagnostics, k, data = NULL,
 							 cards = c("switch", "unexplained", "ambiguous"), include_common = FALSE,
 							 manual = NULL, detail = FALSE, top_n = 8,
 							 output_file = "breakpoint_report.pdf",
-							 title = "Breakpoint report", quiet = TRUE, ...) {
+							 title = "Breakpoint report", quiet = TRUE, len_exclude = NULL, ...) {
 	diagnostics <- .asDiagnostics(diagnostics)
 	k <- as.character(k)
 	if (length(k) != 1 || !k %in% names(diagnostics$kmeans_full))
@@ -283,9 +332,11 @@ breakpointReport <- function(diagnostics, k, data = NULL,
 		if (!all(c("cluster", "variable", "at") %in% names(m)))
 			stop("Each element of `manual` needs cluster, variable and at.")
 
-	bp_data <- breakpointData(diagnostics, k, data)
-	ts  <- aggregateClusterTimeSeries(bp_data)
+	bp_data <- breakpointData(diagnostics, k, data, len_exclude = len_exclude)
+	len_sources <- attr(bp_data, "len_sources")
+	ts  <- aggregateClusterTimeSeries(bp_data, verbose = FALSE)
 	ctx <- breakpointContext(ts, bp_data, ...)
+	failed <- attr(ctx$bp, "failed")
 	bp  <- ctx$bp
 	bp  <- bp[order(bp$cluster, match(bp$variable, c("CPUE", "mean_len", "mean_hbf")), bp$start_date), ,
 			  drop = FALSE]
@@ -296,7 +347,7 @@ breakpointReport <- function(diagnostics, k, data = NULL,
 	.renderReport("breakpoint_report.Rmd", output_file, title, quiet, list(
 		diagnostics = diagnostics, k = k, bp_data = bp_data, ts = ts, ctx = ctx, bp = bp,
 		card_rows = which(sel), cards = cards, include_common = include_common,
-		manual = manual, detail = detail, top_n = top_n))
+		manual = manual, detail = detail, top_n = top_n, len_sources = len_sources, failed = failed))
 }
 
 

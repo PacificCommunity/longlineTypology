@@ -20,6 +20,17 @@ the value before).
 Value of the variable in the windows before and after a change
 (\code{\link[=breakpointWindows]{breakpointWindows()}}), in every cluster and in all clusters pooled.
 }
+\examples{
+\dontrun{
+mock <- mockLonglineData(breakpoints = TRUE)
+mock$cluster <- match(mock$mock_strategy, unique(mock$mock_strategy))
+mock$date    <- mock$ymd
+ts  <- aggregateClusterTimeSeries(mock)
+ctx <- breakpointContext(ts, mock)
+changeAcrossClusters(mock, inspectBreakpoint(ctx, row = ctx$bp[1, ]))
+}
+
+}
 \seealso{
 Other breakpoint report:
 \code{\link[=breakpointData]{breakpointData()}},

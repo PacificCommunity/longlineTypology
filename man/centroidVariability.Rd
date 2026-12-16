@@ -39,6 +39,17 @@ Compares the centroids of the gap statistic replicates that selected K
 to one with the full-fit centroids by minimising the total distance
 (Hungarian algorithm).
 }
+\examples{
+mock <- mockLonglineData()
+diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+                      max_k = 6, B = 5, verbose = FALSE)
+dat  <- clusterData(diag, mock)
+k    <- names(diag$kmeans_full)[1]
+fit    <- fitRows(diag, dat)
+scores <- pcaScores(diag, dat)[fit, ]
+centroidVariability(diag, k, scores)$stats
+
+}
 \seealso{
 Other stability diagnostics:
 \code{\link[=jaccardStability]{jaccardStability()}},

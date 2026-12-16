@@ -22,6 +22,13 @@ One panel per cluster and variable, the changes of
 months wide, so that short changes stay visible) and
 coloured by label (black for changes marked \code{common}).
 }
+\examples{
+mock <- mockLonglineData()
+mock$cluster <- match(mock$mock_strategy, unique(mock$mock_strategy))
+mock$date    <- mock$ymd
+plotClusterBreakpoints(aggregateClusterTimeSeries(mock), NULL)
+
+}
 \seealso{
 Other breakpoint report:
 \code{\link[=breakpointData]{breakpointData()}},

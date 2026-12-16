@@ -16,6 +16,10 @@ A data frame, one row per change: \code{type}, \code{strategy}, \code{flags}
 The changes \code{\link[=mockLonglineData]{mockLonglineData()}} plants with \code{breakpoints = TRUE}, one for
 each label of the breakpoint analysis, spread across strategies and years.
 }
+\examples{
+mockEvents()
+
+}
 \seealso{
 Other mock data:
 \code{\link[=mockLonglineData]{mockLonglineData()}}

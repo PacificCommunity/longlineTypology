@@ -22,6 +22,33 @@ sub_size  <- if (!is.null(samples_k)) length(samples_k[[1]])
 
 Replicates selecting K = `r k`: `r support` of `r n_rep`. Between-cluster / total sum of squares of the full fit: `r round(km$betweenss / km$totss, 3)`.
 
+```{r, results = "asis", eval = "summary" %in% sections}
+cat("\n\n## Description of the clusters\n\n")
+cat("Rows of the fit years (", fit_lab, "). Catch in number, all species of the data. HBF, length and ",
+	"latitude: median (first to third quartile) over the rows.\n\n", sep = "")
+sum_rows <- data[fit_rows, , drop = FALSE]
+if (length(len_exclude)) sum_rows$mean_len[sum_rows$len_source %in% len_exclude] <- NA
+ct <- clusterTable(sum_rows, cl_fit)
+print(knitr::kable(
+	with(ct, data.frame(cluster, rows, rows_pct, signif(effort, 4), effort_pct, signif(catch_n, 4),
+						paste(year_min, "to", year_max))),
+	digits = c(0, 0, 1, 0, 1, 0, 0), format.args = list(scientific = FALSE),
+	col.names = c("Cluster", "Rows", "% rows", "Effort", "% effort", "Catch", "Years")))
+cat("\n\n")
+pct <- grep("_pct$", setdiff(names(ct), c("rows_pct", "effort_pct")), value = TRUE)
+med <- function(v, d) if (paste0(v, "_median") %in% names(ct))
+	sprintf(paste0("%.", d, "f (%.", d, "f to %.", d, "f)"), ct[[paste0(v, "_median")]],
+			ct[[paste0(v, "_q25")]], ct[[paste0(v, "_q75")]])
+prof <- cbind(ct["cluster"], round(ct[pct], 1))
+names(prof) <- c("Cluster", paste("%", toupper(sub("_pct$", "", pct))))
+prof$HBF <- med("hbf", 0); prof$Length <- med("len", 0); prof$Latitude <- med("lat", 0)
+print(knitr::kable(prof))
+if ("flag" %in% names(sum_rows)) {
+	cat("\n\nShare of the effort of each cluster per flag (%, each column sums to 100; `all`: all clusters).\n\n")
+	print(knitr::kable(clusterGroupTable(sum_rows, cl_fit, top_n = top_n), digits = 1))
+}
+```
+
 ```{r, results = "asis", eval = "centroids" %in% sections}
 cat("\n\n## Centroid variability\n\n")
 cv_k <- centroidVariability(diagnostics, k, scores_fit)
@@ -153,15 +180,15 @@ for (v in names(map_vars)) {
 	cat("\n\n## Map of ", map_vars[[v]], "\n\n", sep = "")
 	cat("Fit years (", fit_lab, "), ", map_cell_size, "-degree cells. ",
 		switch(v, CPUE = "CPUE of a cell: total catch / total effort of its rows. ",
-			   mean_len = "Rows with imputed lengths left out; mean weighted by the number of fish. ",
-			   mean_hbf = "Rows with imputed HBF left out. "),
+			   mean_len = paste(len_sources, "Mean weighted by the number of fish. "),
+			   mean_hbf = "Rows with a valid HBF only. "),
 		"Colour scale shared by all clusters, values outside it drawn at its ends. ",
 		"Above and right of each map: the same quantity by longitude and latitude band.\n\n", sep = "")
 	for (g in map_groups) {
 		h <- 0.8 + 3.6 * ceiling(length(g) / 2)
 		cat(knitr::knit_child(text = c(
 			sprintf("```{r, fig.height = %s}", h),
-			"plotClusterMap(map_rows, cl_fit, v, cell_size = map_cell_size, limits = map_limits[[v]], clusters = g)",
+			"plotClusterMap(map_rows, cl_fit, v, cell_size = map_cell_size, limits = map_limits[[v]], clusters = g, len_exclude = len_exclude)",
 			"```"), envir = environment(), quiet = TRUE), sep = "\n")
 	}
 }
@@ -169,13 +196,17 @@ for (v in names(map_vars)) {
 
 ```{r, results = "asis", eval = "breakpoints" %in% sections}
 cat("\n\n## Breakpoints\n\n")
-bpd_k <- breakpointData(diagnostics, k, data)
-bts_k <- aggregateClusterTimeSeries(bpd_k)
+bpd_k <- breakpointData(diagnostics, k, data, len_exclude = len_exclude, verbose = FALSE)
+bts_k <- aggregateClusterTimeSeries(bpd_k, verbose = FALSE)
 bbp_k <- do.call(analyseClusterBreakpoints, c(list(ts = bts_k, df = bpd_k), breakpoint_args))
-cat("Monthly series of each cluster, fit years (", fit_lab, "), imputed lengths and HBF left out. ",
+cat("Monthly series of each cluster, fit years (", fit_lab, "), rows with a valid HBF only for HBF. ", len_sources, " ",
 	"Shaded: changes found by `analyseClusterBreakpoints()`, coloured by label (black: marked common). ",
 	nrow(bbp_k), " change(s) found. The plots and tables behind each change, and how to read them, ",
 	"are in `breakpointReport()`.\n\n", sep = "")
+failed <- attr(bbp_k, "failed")
+if (!is.null(failed))
+	cat("**Detector failed on ", nrow(failed), " series, which were not analysed:** ",
+		longlineTypology:::.bpFailedText(failed), ".\n\n", sep = "")
 if (nrow(bbp_k)) {
 	tab <- table(factor(bbp_k$cluster, sort(unique(bts_k$cluster))),
 				 ifelse(bbp_k$common, "common", bbp_k$label))

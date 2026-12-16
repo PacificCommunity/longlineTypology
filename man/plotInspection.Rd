@@ -22,6 +22,17 @@ shifts) and \code{context} (all variables of the cluster around the change).
 \description{
 Plots of one breakpoint inspection
 }
+\examples{
+\dontrun{
+mock <- mockLonglineData(breakpoints = TRUE)
+mock$cluster <- match(mock$mock_strategy, unique(mock$mock_strategy))
+mock$date    <- mock$ymd
+ts  <- aggregateClusterTimeSeries(mock)
+ctx <- breakpointContext(ts, mock)
+plotInspection(inspectBreakpoint(ctx, row = ctx$bp[1, ]), ctx)
+}
+
+}
 \seealso{
 Other breakpoint analysis:
 \code{\link[=aggregateClusterTimeSeries]{aggregateClusterTimeSeries()}},

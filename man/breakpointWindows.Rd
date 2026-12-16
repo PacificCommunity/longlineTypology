@@ -28,6 +28,17 @@ change starts), \code{during} (the transition) and \code{after} (the \code{windo
 months after it ends). The window is the spatial window of the analysis
 (\code{spatial_window}, 12 months by default).
 }
+\examples{
+\dontrun{
+mock <- mockLonglineData(breakpoints = TRUE)
+mock$cluster <- match(mock$mock_strategy, unique(mock$mock_strategy))
+mock$date    <- mock$ymd
+ts  <- aggregateClusterTimeSeries(mock)
+ctx <- breakpointContext(ts, mock)
+breakpointWindows(mock, inspectBreakpoint(ctx, row = ctx$bp[1, ]))$per_month
+}
+
+}
 \seealso{
 Other breakpoint report:
 \code{\link[=breakpointData]{breakpointData()}},

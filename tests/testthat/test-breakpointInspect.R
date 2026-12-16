@@ -22,7 +22,7 @@ test_that(".bpEmpThreshold() is the value an observation must exceed for p < alp
 test_that("inspectBreakpoint() reproduces every detected change", {
 	skip_if_not_installed("EnvCpt")
 	rows <- mkRows()
-	ts <- aggregateClusterTimeSeries(rows)
+	ts <- aggregateClusterTimeSeries(rows, verbose = FALSE)
 	ctx <- breakpointContext(ts, rows)
 	expect_gte(nrow(ctx$bp), 1)
 	for (i in seq_len(nrow(ctx$bp))) {
@@ -39,7 +39,7 @@ test_that("inspectBreakpoint() reproduces every detected change", {
 test_that("manual inspection works where nothing was detected and on a range", {
 	skip_if_not_installed("EnvCpt")
 	rows <- mkRows()
-	ts <- aggregateClusterTimeSeries(rows)
+	ts <- aggregateClusterTimeSeries(rows, verbose = FALSE)
 	ctx <- breakpointContext(ts, rows)
 	ins <- inspectBreakpoint(ctx, cluster = 2, variable = "mean_len", at = "2000-06-01")
 	expect_s3_class(ins, "bpInspection")
@@ -55,7 +55,7 @@ test_that("manual inspection works where nothing was detected and on a range", {
 test_that("the move of flag B is mirrored by cluster 2", {
 	skip_if_not_installed("EnvCpt")
 	rows <- mkRows()
-	ts <- aggregateClusterTimeSeries(rows)
+	ts <- aggregateClusterTimeSeries(rows, verbose = FALSE)
 	ctx <- breakpointContext(ts, rows)
 	ins <- inspectBreakpoint(ctx, cluster = 1, variable = "CPUE", at = "2009-12-15", envcpt = FALSE)
 	expect_equal(as.character(ins$mirror$cluster), "2")

@@ -27,6 +27,12 @@ explicitly), skipjack catch is counted as "other":
 \code{oth_fraction = (oth_n + skj_n) / total_n} and \code{total_n} includes \code{skj_n}.
 The \code{oth_n}, \code{skj_n} and \code{skj_fraction} columns are not modified.
 }
+\examples{
+df <- data.frame(yft_n = 2, bet_n = 1, alb_n = 1, skj_n = 4, oth_n = 2)
+recalcSpeciesFractions(df, "yft_bet")
+recalcSpeciesFractions(df, "sp")   # skipjack counted with the others
+
+}
 \seealso{
 Other clustering utilities:
 \code{\link[=applyScaleParams]{applyScaleParams()}},

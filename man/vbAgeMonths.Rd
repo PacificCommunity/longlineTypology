@@ -25,6 +25,10 @@ analysis.
 The default growth parameters are for yellowfin tuna in the western and
 central Pacific Ocean (Farley et al. 2020).
 }
+\examples{
+vbAgeMonths(c(80, 100, 120))
+
+}
 \references{
 Farley, J., Krusic-Golub, K., Eveson, P., Clear, N.,
 Roupsard, F., Sanchez, C., Nicol, S. and Hampton, J. (2020). Age and

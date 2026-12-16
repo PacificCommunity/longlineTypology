@@ -24,7 +24,7 @@ test_that("breakpointWindows() and changeAcrossClusters() use the windows of the
 	skip_if_not_installed("EnvCpt")
 	rows <- mkRows()
 	rows$year <- as.integer(format(rows$date, "%Y"))
-	ctx <- breakpointContext(aggregateClusterTimeSeries(rows), rows)
+	ctx <- breakpointContext(aggregateClusterTimeSeries(rows, verbose = FALSE), rows)
 	r   <- ctx$bp[ctx$bp$cluster == 1 & ctx$bp$variable == "CPUE", , drop = FALSE][1, ]
 	ins <- inspectBreakpoint(ctx, row = r, envcpt = FALSE)
 	w   <- breakpointWindows(rows, ins)
@@ -44,7 +44,7 @@ test_that("breakpointWindows() and changeAcrossClusters() use the windows of the
 })
 
 test_that("plotClusterBreakpoints() draws with and without changes", {
-	ts <- aggregateClusterTimeSeries(mkRows())
+	ts <- aggregateClusterTimeSeries(mkRows(), verbose = FALSE)
 	expect_s3_class(plotClusterBreakpoints(ts, NULL), "ggplot")
 	bp <- data.frame(cluster = 1, variable = "CPUE", start_date = as.Date("2005-01-15"),
 					 end_date = as.Date("2005-03-15"), label = "unexplained", common = FALSE)
@@ -55,21 +55,25 @@ test_that("plotClusterBreakpoints() draws with and without changes", {
 
 ## Clustering of the mock data with planted changes, for the report-level tests
 mock_bp_run <- function() {
-	runClustering(mockPath(breakpoints = TRUE), "sp_hbf_latabs", sample_no = 1000, kmeans_set = 5, max_k = 8,
+	runClustering(mockPath(breakpoints = TRUE), "sp_hbf_latabs", n_pc = 3, sample_no = 1000, kmeans_set = 5, max_k = 8,
 				  B = 10, nstart = 5, verbose = FALSE)
 }
 
-test_that("breakpointData() keeps the fit years, orders the clusters and drops imputed values", {
+test_that("breakpointData() keeps the fit years, orders the clusters and drops excluded values", {
 	d  <- mock_bp_run()
 	k  <- "4"
-	bd <- breakpointData(d, k)
+	bd <- breakpointData(d, k, verbose = FALSE)
 	fy <- d$fit_years
 	expect_true(all(bd$year >= fy[1] & bd$year <= fy[2]))
 	expect_identical(bd$date, bd$ymd)
 	expect_setequal(unique(bd$cluster), seq_len(as.integer(k)))
-	expect_true(all(is.na(bd$mean_len[bd$len_source %in% "imputed"])))
-	kept <- breakpointData(d, k, use_imputed = TRUE)
-	expect_false(all(is.na(kept$mean_len[kept$len_source %in% "imputed"])))
+	ay <- bd$len_source %in% "aggregated_allyear"
+	expect_false(anyNA(bd$mean_len[ay]))                 # every length used by default
+	expect_message(ex <- breakpointData(d, k, len_exclude = "aggregated_allyear"),
+				   "Excluded: aggregated_allyear")
+	expect_true(all(is.na(ex$mean_len[ay])))
+	expect_identical(ex$mean_len[!ay], bd$mean_len[!ay])
+	expect_match(attr(ex, "len_sources"), "operational_real")
 	expect_error(breakpointReport(d, k = 99), "k must be one of")
 })
 
@@ -80,7 +84,8 @@ test_that("breakpointReport() renders, with detailed and manual sections", {
 	skip_if(!rmarkdown::pandoc_available() || Sys.which("pdflatex") == "", "no pandoc / LaTeX")
 	d   <- mock_bp_run()
 	out <- tempfile(fileext = ".pdf")
-	breakpointReport(d, k = 4, output_file = out, detail = TRUE,
-					 manual = list(list(cluster = 1, variable = "CPUE", at = "2003-06-15")))
+	expect_message(breakpointReport(d, k = 4, output_file = out, detail = TRUE,
+					 manual = list(list(cluster = 1, variable = "CPUE", at = "2003-06-15"))),
+				   "Length data used")
 	expect_true(file.exists(out))
 })

@@ -22,5 +22,11 @@ invisibly, the selected k per replicate and their frequency table.
 Left panel: gap profile of each replicate, with the mean profile and mean
 standard error in red. Right panel: the Tibshirani (2001) SE-max criterion
 \code{Gap(k) - (Gap(k+1) - SE.factor * s(k+1))}; the selected k of each
-replicate is the first k where it is >= 0 (red dots).
+replicate is the first k where it is >= 0 (red dots), or the largest k
+tested if there is none, as in \code{\link[=selectK]{selectK()}}.
+}
+\examples{
+x <- rbind(matrix(rnorm(100, sd = 0.3), ncol = 2),
+           matrix(rnorm(100, mean = 4, sd = 0.3), ncol = 2))
+plotGapSet(lapply(1:3, function(i) fastClusGap(x, K.max = 5, B = 10, verbose = FALSE)))
 }

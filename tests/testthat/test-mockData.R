@@ -16,7 +16,11 @@ test_that("mockLonglineData() has the seafisheries columns and is reproducible",
 	expect_null(attr(m, "events"))
 	expect_true(all(m$longitude >= 0 & m$longitude < 360))
 	expect_equal(m$latAbs, abs(m$latitude))
-	expect_setequal(unique(m$hbf_outlier), c("valid", "outlier"))
+	expect_setequal(unique(m$hbf_outlier), c("valid", "missing", "non_positive", "above_threshold"))
+	expect_identical(is.na(m$mean_hbf), m$hbf_outlier != "valid")
+	expect_setequal(unique(m$len_source), c("operational_real", "operational_proxy", "aggregated_year",
+											"aggregated_allyear", NA))
+	expect_identical(is.na(m$mean_len), is.na(m$len_source))
 	expect_true(all(grepl("^[A-Z]{2}_V[1-5]$", m$vesselname)))
 })
 
@@ -51,14 +55,14 @@ test_that("planted changes act on the rows they target", {
 test_that("the planted changes are found by the clustering and breakpoint analysis", {
 	skip_on_cran()
 	skip_if_not_installed("EnvCpt")
-	d  <- runClustering(mockPath(breakpoints = TRUE), "sp_hbf_latabs", sample_no = 1000,
+	d  <- runClustering(mockPath(breakpoints = TRUE), "sp_hbf_latabs", n_pc = 3, sample_no = 1000,
 						kmeans_set = 5, max_k = 8, B = 10, nstart = 5, verbose = FALSE)
 	expect_true("4" %in% names(d$kmeans_full))
-	bd <- breakpointData(d, 4)
+	bd <- breakpointData(d, 4, verbose = FALSE)
 	## each strategy is recovered as one cluster
 	tab <- table(bd$cluster, bd$mock_strategy)
 	expect_true(all(apply(tab, 1, max) / rowSums(tab) > 0.95))
-	bp <- analyseClusterBreakpoints(aggregateClusterTimeSeries(bd), bd)
+	bp <- analyseClusterBreakpoints(aggregateClusterTimeSeries(bd, verbose = FALSE), bd)
 	bp$lab <- ifelse(bp$common, "common", bp$label)
 	strat_cluster <- setNames(as.integer(rownames(tab))[apply(tab, 2, which.max)], colnames(tab))
 	ev <- mockEvents()

@@ -26,6 +26,10 @@ Draws, without replacement, \code{size} positions from each element of
 Used to run costly diagnostics (random forests, distance matrices) on
 smaller samples.
 }
+\examples{
+lengths(subsampleReplicates(list(1:10, 1:200), size = 50, seed = 1))
+
+}
 \seealso{
 Other diagnostics:
 \code{\link[=clusterLabels]{clusterLabels()}},

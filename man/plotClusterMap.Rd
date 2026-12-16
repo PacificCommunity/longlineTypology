@@ -15,7 +15,8 @@ plotClusterMap(
   profiles = TRUE,
   ncol = 2,
   xlim = NULL,
-  ylim = NULL
+  ylim = NULL,
+  len_exclude = NULL
 )
 }
 \arguments{
@@ -44,6 +45,9 @@ one scale.}
 
 \item{xlim, ylim}{Map extent (longitude 0-360, latitude). \code{NULL}: extent of
 the cells.}
+
+\item{len_exclude}{Values of \code{len_source} whose lengths are left out of
+the mean length maps. \code{NULL} (default) uses every length.}
 }
 \value{
 A ggplot object, or a patchwork object with \code{profiles = TRUE}.
@@ -57,9 +61,16 @@ each band.
 }
 \details{
 Values per cell: CPUE = \code{sum(yft_n) / sum(E)} (all rows); mean length
-weighted by \code{yft_n} (rows with yellowfin catch, imputed lengths left out
-when \code{len_source} is present); mean HBF = row mean (valid HBF only when
+weighted by \code{yft_n} (rows with a length and yellowfin catch, sources in
+\code{len_exclude} left out); mean HBF = row mean (valid HBF only when
 \code{hbf_outlier} is present).
+}
+\examples{
+mock <- mockLonglineData()
+cl   <- match(mock$mock_strategy, unique(mock$mock_strategy))
+plotClusterMap(mock, cl, "mean_len", cell_size = 5, profiles = FALSE,
+               len_exclude = "aggregated_allyear")
+
 }
 \seealso{
 Other cluster maps:

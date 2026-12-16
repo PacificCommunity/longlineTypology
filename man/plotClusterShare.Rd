@@ -36,6 +36,12 @@ A ggplot object.
 One panel per cluster: its share of the cell's total of \code{weight} (effort
 by default), all rows pooled.
 }
+\examples{
+mock <- mockLonglineData()
+cl   <- match(mock$mock_strategy, unique(mock$mock_strategy))
+plotClusterShare(mock, cl, cell_size = 5)
+
+}
 \seealso{
 Other cluster maps:
 \code{\link[=clusterColours]{clusterColours()}},

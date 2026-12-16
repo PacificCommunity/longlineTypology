@@ -45,9 +45,21 @@ relocation and mirror tests. Default 12.}
 \value{
 Data frame with \code{cluster}, \code{variable}, the columns of
 \code{\link[=analyseBreakpoints]{analyseBreakpoints()}}, \code{mirror_share}, \code{mirror_cluster} and \code{common}.
+If the detector failed on some series, a warning lists them and
+attribute \code{"failed"} holds them (\code{cluster}, \code{variable}, \code{error}).
 }
 \description{
 Breakpoint analysis for all clusters and variables
+}
+\examples{
+\dontrun{
+mock <- mockLonglineData(breakpoints = TRUE)
+mock$cluster <- match(mock$mock_strategy, unique(mock$mock_strategy))
+mock$date    <- mock$ymd
+ts  <- aggregateClusterTimeSeries(mock)
+analyseClusterBreakpoints(ts, mock)
+}
+
 }
 \seealso{
 Other breakpoint analysis:

@@ -1,7 +1,7 @@
 ## R/breakpoints.R -- breakpoint analysis of the cluster time series.
 ##
-## Design, calibration and detection limits are documented in
-## breakpoint_report.qmd.
+## The method and its detection limits are described in the appendices of
+## the breakpoint report (inst/reports/breakpoint_report.Rmd).
 ##
 ## Per (cluster, variable) monthly series (aggregateClusterTimeSeries()):
 ##   1. candidates: EnvCpt (default; mean/trend x iid/AR1 x with/without
@@ -71,25 +71,24 @@ utils::globalVariables(c("x", "start_date", "end_plot", "lab"))
 #' are pooled. Not a general-purpose cluster summary: see
 #' [summaryClusters()] for per-cluster (not per-month) statistics.
 #'
-#' Imputed values are left out of the `mean_len` and `mean_hbf` series by
-#' default, whatever the clustering scenario: they are set to `NA` before
-#' averaging, so each monthly value rests on the remaining rows only. A
-#' (cluster, month) with no remaining row gets `NA`, which the breakpoint
-#' analysis drops. CPUE is not affected. Rows are identified as imputed from
-#' the `len_source` and `hbf_outlier` columns; if a column is absent, the
-#' corresponding variable is used as is.
+#' Missing lengths are ignored. Lengths from the sources listed in
+#' `len_exclude` and HBF values that were not reported (`hbf_outlier`) are
+#' set to `NA` before averaging, whatever the clustering scenario, so each
+#' monthly value rests on the remaining rows only. A (cluster, month) with
+#' no remaining row gets `NA`, which the breakpoint analysis drops. CPUE is
+#' not affected. If `hbf_outlier` is absent, every HBF value is used.
 #'
 #' @param df Data frame with `cluster`, `ymd`, `yft_n`, `E`, `mean_len`,
 #'   `mean_hbf` columns, and optionally `len_source` and `hbf_outlier`.
 #'   Missing `mean_len` / `mean_hbf` values are ignored.
-#' @param use_imputed Logical. `FALSE` (default): imputed lengths and HBF are
-#'   left out of the series. `TRUE`: every row is used.
-#' @param len_imputed Character, values of `len_source` marking an imputed
-#'   length (default `"imputed"`). Other sources (operational, aggregated) are
-#'   kept.
+#' @param use_imputed Use every HBF value, whatever its `hbf_outlier`.
+#'   Default `FALSE`.
+#' @param len_exclude Values of `len_source` whose lengths are left out, e.g.
+#'   `"aggregated_allyear"`. `NULL` (default) uses every length.
 #' @param hbf_valid Character, values of `hbf_outlier` marking a reported
-#'   (non-imputed) HBF (default `"valid"`). Rows with any other value are
-#'   left out of `mean_hbf`.
+#'   HBF (default `"valid"`). Rows with any other value are left out of
+#'   `mean_hbf`.
+#' @param verbose Print the length sources used. Default `TRUE`.
 #'
 #' @return A data frame with one row per (cluster, month) present in `df`,
 #'   columns `cluster`, `date` (the earliest date of the month in `df`),
@@ -97,10 +96,19 @@ utils::globalVariables(c("x", "start_date", "end_plot", "lab"))
 #'   `n_hbf` (number of rows behind each `mean_len` / `mean_hbf` value),
 #'   sorted by cluster then date.
 #'
+#' @examples
+#' mock <- mockLonglineData()
+#' mock$cluster <- match(mock$mock_strategy, unique(mock$mock_strategy))
+#' mock$date    <- mock$ymd
+#' head(aggregateClusterTimeSeries(mock))
+#' ts <- aggregateClusterTimeSeries(mock, len_exclude = "aggregated_allyear")
+#'
 #' @family breakpoint analysis
 #' @export
-aggregateClusterTimeSeries <- function(df, use_imputed = FALSE,
-									   len_imputed = "imputed", hbf_valid = "valid") {
+aggregateClusterTimeSeries <- function(df, use_imputed = FALSE, len_exclude = NULL,
+									   hbf_valid = "valid", verbose = TRUE) {
+	len_exclude <- .checkLenExclude(df, len_exclude)
+	if (verbose) message(.lenSourceText(df, len_exclude))
 	## One group per cluster and calendar month; the breakpoint analysis
 	## indexes the series by month (.bpMonthIdx()).
 	key   <- paste(as.character(df$cluster), .bpMonthIdx(df$ymd), sep = "\r")
@@ -111,10 +119,8 @@ aggregateClusterTimeSeries <- function(df, use_imputed = FALSE,
 
 	len <- df$mean_len
 	hbf <- df$mean_hbf
-	if (!use_imputed) {
-		if ("len_source" %in% names(df))  len[df$len_source %in% len_imputed] <- NA
-		if ("hbf_outlier" %in% names(df)) hbf[!df$hbf_outlier %in% hbf_valid] <- NA
-	}
+	if (length(len_exclude)) len[df$len_source %in% len_exclude] <- NA
+	if (!use_imputed && "hbf_outlier" %in% names(df)) hbf[!df$hbf_outlier %in% hbf_valid] <- NA
 
 	sums <- rowsum(as.matrix(df[, c("yft_n", "E")]), group = key, reorder = FALSE)
 	CPUE <- sums[, "yft_n"] / sums[, "E"]
@@ -156,6 +162,10 @@ aggregateClusterTimeSeries <- function(df, use_imputed = FALSE,
 #' @param Linf,K,t0 Growth parameters (cm, per year, years). Defaults:
 #'   yellowfin, Farley et al. (2020).
 #' @return Numeric, age in months; `NA` where `len >= Linf`.
+#'
+#' @examples
+#' vbAgeMonths(c(80, 100, 120))
+#'
 #' @family breakpoint analysis
 #' @export
 vbAgeMonths <- function(len, Linf = 150.3, K = 0.442, t0 = -0.244) {
@@ -290,6 +300,13 @@ vbAgeMonths <- function(len, Linf = 150.3, K = 0.442, t0 = -0.244) {
 #' @param group Column defining the fleet units (default `"flag"`).
 #' @param date_col Date column (default `"date"`).
 #' @return A list (`mi`, `n`, `slon`, `slat`).
+#'
+#' @examples
+#' mock <- mockLonglineData()
+#' mock$cluster <- match(mock$mock_strategy, unique(mock$mock_strategy))
+#' mock$date    <- mock$ymd
+#' str(spatialMonthTable(mock, cluster_id = 1))
+#'
 #' @family breakpoint analysis
 #' @export
 spatialMonthTable <- function(df, cluster_id, group = "flag", date_col = "date") {
@@ -400,8 +417,15 @@ spatialMonthTable <- function(df, cluster_id, group = "flag", date_col = "date")
 
 #' Detect and classify changes in one cluster time series
 #'
-#' See the file header of R/breakpoints.R and breakpoint_report.qmd for the
-#' method, its calibration and detection limits.
+#' Candidate changes are proposed by EnvCpt (or PELT), then each is refitted
+#' locally as a lasting change spread over some months (ramp) or a decaying
+#' one (pulse), compared with a timescale, and tested for a change of fleet
+#' composition or position. The method, the labels and the detection limits
+#' are described in the PDF made by [breakpointReport()].
+#'
+#' If the detector fails, a warning gives its error message and 0 rows are
+#' returned: no change was looked for, which is not the same as no change
+#' found.
 #'
 #' @param dates Date vector (monthly).
 #' @param x Numeric series (`CPUE` is analysed on the log scale).
@@ -426,6 +450,17 @@ spatialMonthTable <- function(df, cluster_id, group = "flag", date_col = "date")
 #' @return Data frame, one row per significant change (0 rows if none).
 #'   `cand_date` is the EnvCpt / PELT candidate the change was characterised
 #'   around (used by [inspectBreakpoint()] to reproduce it).
+#'
+#' @examples
+#' \dontrun{
+#' mock <- mockLonglineData(breakpoints = TRUE)
+#' mock$cluster <- match(mock$mock_strategy, unique(mock$mock_strategy))
+#' mock$date    <- mock$ymd
+#' ts  <- aggregateClusterTimeSeries(mock)
+#' ts1 <- ts[ts$cluster == 1, ]
+#' analyseBreakpoints(ts1$date, ts1$CPUE, "CPUE", ts1$mean_len)
+#' }
+#'
 #' @family breakpoint analysis
 #' @export
 analyseBreakpoints <- function(dates, x, variable, mean_len,
@@ -444,7 +479,15 @@ analyseBreakpoints <- function(dates, x, variable, mean_len,
 		envcpt = do.call(.bpCandidatesEnvCpt, c(list(y = y), detector_args)),
 		pelt   = do.call(.bpCandidatesPELT,   c(list(t = t, y = y), detector_args))),
 		error = function(e) structure(integer(0), error = conditionMessage(e)))
-	if (!length(cand)) { attr(empty, "error") <- attr(cand, "error"); return(empty) }
+	if (!length(cand)) {
+		err <- attr(cand, "error")
+		if (!is.null(err)) {
+			attr(empty, "error") <- err
+			warning(warningCondition(paste0("Detector '", detector, "' failed on ", variable,
+											", series not analysed: ", err), class = "bpDetectorError"))
+		}
+		return(empty)
+	}
 
 	rows <- lapply(unique(t[cand]), function(ct)
 		.bpCharacterise(t, y, ct, T_c = .bpTimescale(t, ml, ct, abrupt_months, Linf, K, t0), window = window))
@@ -495,6 +538,12 @@ analyseBreakpoints <- function(dates, x, variable, mean_len,
 #' @param tol_months Tolerance on start dates. Default 6.
 #' @param min_share Share of clusters required. Default 0.75.
 #' @return `bp` with a logical column `common`.
+#'
+#' @examples
+#' bp <- data.frame(cluster = 1:3, variable = "CPUE", label = "unexplained",
+#'                  start_date = as.Date(c("2000-01-15", "2000-03-15", "2010-01-15")))
+#' flagCommonBreaks(bp, n_clusters = 3, min_share = 0.6)
+#'
 #' @family breakpoint analysis
 #' @export
 flagCommonBreaks <- function(bp, n_clusters, tol_months = 6, min_share = 0.75) {
@@ -557,6 +606,18 @@ flagCommonBreaks <- function(bp, n_clusters, tol_months = 6, min_share = 0.75) {
 #' @param ... Passed to [analyseBreakpoints()].
 #' @return Data frame with `cluster`, `variable`, the columns of
 #'   [analyseBreakpoints()], `mirror_share`, `mirror_cluster` and `common`.
+#'   If the detector failed on some series, a warning lists them and
+#'   attribute `"failed"` holds them (`cluster`, `variable`, `error`).
+#'
+#' @examples
+#' \dontrun{
+#' mock <- mockLonglineData(breakpoints = TRUE)
+#' mock$cluster <- match(mock$mock_strategy, unique(mock$mock_strategy))
+#' mock$date    <- mock$ymd
+#' ts  <- aggregateClusterTimeSeries(mock)
+#' analyseClusterBreakpoints(ts, mock)
+#' }
+#'
 #' @family breakpoint analysis
 #' @export
 analyseClusterBreakpoints <- function(ts, df = NULL, variables = c("CPUE", "mean_len", "mean_hbf"),
@@ -567,14 +628,19 @@ analyseClusterBreakpoints <- function(ts, df = NULL, variables = c("CPUE", "mean
 	tabs <- if (is.null(df)) NULL else
 		stats::setNames(lapply(clusters, function(cl) spatialMonthTable(df, cl, group = group)),
 						as.character(clusters))
-	rows <- list()
+	rows <- list(); failed <- list()
 	for (cl in clusters) {
 		d <- ts[ts$cluster == cl, , drop = FALSE]
 		tab <- if (is.null(tabs)) NULL else tabs[[as.character(cl)]]
 		for (v in variables) {
-			res <- analyseBreakpoints(d$date, d[[v]], v, d$mean_len, spatial_table = tab,
-										spatial_window = spatial_window,
-										abrupt_months = if (v == "mean_hbf") hbf_abrupt_months else NULL, ...)
+			res <- withCallingHandlers(
+				analyseBreakpoints(d$date, d[[v]], v, d$mean_len, spatial_table = tab,
+								   spatial_window = spatial_window,
+								   abrupt_months = if (v == "mean_hbf") hbf_abrupt_months else NULL, ...),
+				bpDetectorError = function(w) invokeRestart("muffleWarning"))
+			if (!is.null(attr(res, "error")))
+				failed[[length(failed) + 1]] <- data.frame(cluster = cl, variable = v, error = attr(res, "error"),
+														   stringsAsFactors = FALSE)
 			if (nrow(res)) rows[[length(rows) + 1]] <- cbind(cluster = cl, variable = v, res,
 															 stringsAsFactors = FALSE)
 		}
@@ -591,8 +657,19 @@ analyseClusterBreakpoints <- function(ts, df = NULL, variables = c("CPUE", "mean
 		out$mirror_cluster[i] <- as.character(m$cluster)
 		if (!is.na(m$share) && m$share >= mirror_min) out$label[i] <- "switch"
 	}
-	flagCommonBreaks(out, length(clusters), common_tol_months, common_min_share)
+	out <- flagCommonBreaks(out, length(clusters), common_tol_months, common_min_share)
+	if (length(failed)) {
+		failed <- do.call(rbind, failed)
+		attr(out, "failed") <- failed
+		warning("Breakpoint detector failed on ", nrow(failed), " of ", length(clusters) * length(variables),
+				" series, not analysed: ", .bpFailedText(failed), call. = FALSE)
+	}
+	out
 }
+
+## Series on which the detector failed, with the error messages.
+.bpFailedText <- function(failed)
+	paste(sprintf("cluster %s %s (%s)", failed$cluster, failed$variable, failed$error), collapse = "; ")
 
 #' Plot one series with the changes found by analyseBreakpoints()
 #'
@@ -601,6 +678,12 @@ analyseClusterBreakpoints <- function(ts, df = NULL, variables = c("CPUE", "mean
 #'   for this series (may be 0 rows).
 #' @param y_lab Y-axis label.
 #' @return A ggplot object.
+#'
+#' @examples
+#' dates <- seq(as.Date("2000-01-15"), by = "month", length.out = 120)
+#' bp <- data.frame(start_date = dates[60], end_date = dates[66], label = "gradual")
+#' plotBreakpoints(dates, rnorm(120) + (1:120 > 60), bp, y_lab = "CPUE")
+#'
 #' @family breakpoint analysis
 #' @export
 plotBreakpoints <- function(dates, x, bp, y_lab = NULL) {

@@ -33,6 +33,12 @@ A ggplot object.
 For each grid cell, the cluster with the largest share of the cell's
 total of \code{weight} (effort by default), all rows pooled.
 }
+\examples{
+mock <- mockLonglineData()
+cl   <- match(mock$mock_strategy, unique(mock$mock_strategy))
+plotDominance(mock, cl)
+
+}
 \seealso{
 Other cluster maps:
 \code{\link[=clusterColours]{clusterColours()}},

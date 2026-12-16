@@ -28,6 +28,16 @@ Scree plot, correlation circle and score scatter of a fitted PCA, as in
 \code{\link[=customPCA]{customPCA()}} but from a saved PCA (\code{diagnostics$pca_res}), without
 refitting it.
 }
+\examples{
+mock <- mockLonglineData()
+diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+                      max_k = 6, B = 5, verbose = FALSE)
+dat  <- clusterData(diag, mock)
+p <- plotPCA(diag$pca_res, pcaScores(diag, dat))
+p$loadings
+p$scatter
+
+}
 \seealso{
 Other diagnostics:
 \code{\link[=clusterLabels]{clusterLabels()}},

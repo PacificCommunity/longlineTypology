@@ -36,6 +36,9 @@
 #'   (months), `size` (see Details of [mockLonglineData()]) and
 #'   `label` (the label the breakpoint analysis is expected to give).
 #'
+#' @examples
+#' mockEvents()
+#'
 #' @family mock data
 #' @export
 mockEvents <- function() {
@@ -89,10 +92,16 @@ mockEvents <- function() {
 #' yellowfin catch), not the strategy order; column `mock_strategy` gives the
 #' strategy behind each row.
 #'
+#' About 2 % of the rows have no valid HBF (`mean_hbf` is `NA` and
+#' `hbf_outlier` gives the reason). `len_source` gives the origin of each
+#' length: `"operational_real"`, `"operational_proxy"`, `"aggregated_year"`,
+#' `"aggregated_allyear"` (lengths of other years, which do not follow the
+#' planted changes) or `NA` for rows without a length (about 7 %).
+#'
 #' @param breakpoints Add the planted changes of [mockEvents()]. Default
 #'   `FALSE`.
 #' @param n_per_month Rows per strategy and month. Default 3 without
-#'   breakpoints (a small dataset), 40 with them (the breakpoint analysis
+#'   breakpoints (a small dataset), 25 with them (the breakpoint analysis
 #'   needs many rows per month).
 #' @param years Years simulated. Rows before the clustering's fit years are
 #'   only assigned to the clusters.
@@ -220,14 +229,21 @@ mockLonglineData <- function(breakpoints = FALSE, n_per_month = if (breakpoints)
 	out$latAbs  <- abs(out$latitude)
 
 	## Data quality columns: a few HBF outliers, length sources
-	outlier <- stats::runif(n) < 0.02
-	out$mean_hbf[outlier] <- stats::runif(sum(outlier), 40, 60)
-	out$hbf_outlier <- ifelse(outlier, "outlier", "valid")
-	out$hbf_cat <- as.integer(cut(out$mean_hbf, c(-Inf, 10, 20, Inf)))
+	## (labels of seafisheries). Invalid HBF are NA; lengths taken from other
+	## years do not follow the changes of the series.
+	invalid <- stats::runif(n) < 0.02
+	out$hbf_outlier <- "valid"
+	out$hbf_outlier[invalid] <- sample(c("missing", "non_positive", "above_threshold"), sum(invalid),
+									   replace = TRUE, prob = c(0.8, 0.1, 0.1))
+	out$mean_hbf[invalid] <- NA
+	breaks <- c(10, 19, 29)
+	out$hbf_cat <- (as.integer(cut(out$mean_hbf, c(-Inf, breaks, Inf))) - 1) / length(breaks)
+	src <- sample(c("operational_real", "operational_proxy", "aggregated_year", "aggregated_allyear", NA), n,
+				  replace = TRUE, prob = c(0.7, 0.1, 0.1, 0.03, 0.07))
 	out$mean_len <- mean_len
-	src <- sample(c("operational", "aggregated", "imputed"), n, replace = TRUE, prob = c(0.8, 0.1, 0.1))
-	imp <- src == "imputed"
-	out$mean_len[imp] <- S$len[s_home[imp]] + stats::rnorm(sum(imp), 0, 4)
+	ay <- src %in% "aggregated_allyear"
+	out$mean_len[ay] <- S$len[s_home[ay]] + stats::rnorm(sum(ay), 0, 4)
+	out$mean_len[is.na(src)] <- NA
 	out$len_source <- src
 	out$mock_strategy <- S$strategy[s_eff]
 

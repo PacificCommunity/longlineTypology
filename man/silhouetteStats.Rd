@@ -49,6 +49,18 @@ with a null reference: the same number of points drawn uniformly in the
 bounding box of the scores (no cluster structure, as in the gap
 statistic) and clustered by kmeans at the same K.
 }
+\examples{
+mock <- mockLonglineData()
+diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+                      max_k = 6, B = 5, verbose = FALSE)
+dat  <- clusterData(diag, mock)
+k    <- names(diag$kmeans_full)[1]
+fit    <- fitRows(diag, dat)
+scores <- pcaScores(diag, dat)[fit, ]
+silhouetteStats(scores, clusterLabels(diag, k)[fit],
+                samples = subsampleReplicates(diag$sample_indices, 50, seed = 1))$per_cluster
+
+}
 \seealso{
 Other stability diagnostics:
 \code{\link[=centroidVariability]{centroidVariability()}},

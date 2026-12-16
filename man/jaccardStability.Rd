@@ -27,6 +27,17 @@ each cluster of the full fit, the stability in one replicate is the best
 Jaccard overlap |A and B| / |A or B| with any replicate cluster (Hennig
 2007: below 0.6 the cluster dissolves, above 0.75 it is stable).
 }
+\examples{
+mock <- mockLonglineData()
+diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+                      max_k = 6, B = 5, verbose = FALSE)
+dat  <- clusterData(diag, mock)
+k    <- names(diag$kmeans_full)[1]
+fit    <- fitRows(diag, dat)
+scores <- pcaScores(diag, dat)[fit, ]
+jaccardStability(diag, scores, clusterLabels(diag, k)[fit])$summary
+
+}
 \seealso{
 Other stability diagnostics:
 \code{\link[=centroidVariability]{centroidVariability()}},

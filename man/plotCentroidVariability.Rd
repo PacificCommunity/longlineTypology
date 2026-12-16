@@ -16,6 +16,17 @@ A ggplot object.
 Replicate centroids (crosses) and full-fit centroids (dots) of each
 cluster, in the planes PC1 against each other PC.
 }
+\examples{
+mock <- mockLonglineData()
+diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+                      max_k = 6, B = 5, verbose = FALSE)
+dat  <- clusterData(diag, mock)
+k    <- names(diag$kmeans_full)[1]
+fit    <- fitRows(diag, dat)
+scores <- pcaScores(diag, dat)[fit, ]
+plotCentroidVariability(centroidVariability(diag, k, scores))
+
+}
 \seealso{
 Other stability diagnostics:
 \code{\link[=centroidVariability]{centroidVariability()}},

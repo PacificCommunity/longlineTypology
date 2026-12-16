@@ -16,6 +16,17 @@ A ggplot object.
 Distribution over replicates of each cluster's Jaccard stability, with
 Hennig's thresholds (0.6 and 0.75).
 }
+\examples{
+mock <- mockLonglineData()
+diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+                      max_k = 6, B = 5, verbose = FALSE)
+dat  <- clusterData(diag, mock)
+k    <- names(diag$kmeans_full)[1]
+fit    <- fitRows(diag, dat)
+scores <- pcaScores(diag, dat)[fit, ]
+plotJaccard(jaccardStability(diag, scores, clusterLabels(diag, k)[fit]))
+
+}
 \seealso{
 Other stability diagnostics:
 \code{\link[=centroidVariability]{centroidVariability()}},

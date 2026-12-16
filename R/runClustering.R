@@ -19,6 +19,46 @@
 }
 
 
+## Length sources of `data`: rows used, excluded and without length, as one
+## line of text for the console and the reports.
+.lenSourceText <- function(data, len_exclude = NULL) {
+	if (!"mean_len" %in% names(data)) return("Length data: no mean_len column.")
+	has <- !is.na(data$mean_len)
+	src <- if ("len_source" %in% names(data)) as.character(data$len_source) else
+		rep("no len_source column", nrow(data))
+	src[is.na(src)] <- "source not given"
+	out <- has & src %in% len_exclude
+	cnt <- function(x) {
+		tab <- sort(table(x), decreasing = TRUE)
+		if (length(tab)) paste(names(tab), as.integer(tab), collapse = ", ") else "none"
+	}
+	excluded <- if (length(len_exclude))
+		paste0(" Excluded: ", cnt(factor(src[out], levels = len_exclude)), ".")
+	paste0("Length data used (rows per len_source): ", cnt(src[has & !out]), ".", excluded,
+		   " Rows without length: ", sum(!has), ".")
+}
+
+## Checks a `len_exclude` value against the data.
+.checkLenExclude <- function(data, len_exclude) {
+	if (length(len_exclude) && !"len_source" %in% names(data))
+		stop("len_exclude needs a column 'len_source' in the data")
+	as.character(len_exclude)
+}
+
+## Length sources excluded by a clustering. Files saved before `len_exclude`
+## existed were clustered without the rows labelled "imputed" when the
+## scenario used length.
+.clusteringLenExclude <- function(diagnostics) {
+	if ("len_exclude" %in% names(diagnostics$settings)) diagnostics$settings$len_exclude else "imputed"
+}
+
+## Length sources excluded from a report: the given value, or the one of the
+## clustering (none for files saved before `len_exclude` existed).
+.reportLenExclude <- function(diagnostics, len_exclude) {
+	if (is.null(len_exclude)) diagnostics$settings[["len_exclude"]] else len_exclude
+}
+
+
 #' Prepare a dataset for clustering
 #'
 #' The data processing done before the clustering, in one place so that the
@@ -27,21 +67,30 @@
 #'   \item recompute the species fractions of the scenario
 #'     ([recalcSpeciesFractions()]);
 #'   \item if the scenario uses HBF, keep rows with `hbf_outlier == "valid"`;
-#'   \item if the scenario uses length, drop rows with
-#'     `len_source == "imputed"`.
+#'   \item if the scenario uses length, drop rows without a length, and rows
+#'     whose `len_source` is in `len_exclude`.
 #' }
 #' Running it on data it already prepared returns the same rows.
 #'
 #' @param data A data frame in the `seafisheries` output format.
 #' @param scenario Scenario string, as passed to [selectScenario()].
+#' @param len_exclude Values of `len_source` whose lengths are not used, e.g.
+#'   `"aggregated_allyear"`. `NULL` (default) uses every length that is not
+#'   missing. Only acts on scenarios that use length.
 #'
 #' @return `data` with the fractions recomputed and the invalid rows
 #'   removed. Rows with missing values in the clustering variables are not
 #'   removed: [runClustering()] stops on them.
 #'
+#' @examples
+#' mock <- mockLonglineData()
+#' nrow(mock)
+#' nrow(prepareClusterData(mock, "sp_hbf_latabs"))   # valid HBF only
+#' nrow(prepareClusterData(mock, "sp_len", len_exclude = "aggregated_allyear"))
+#'
 #' @family clustering pipeline
 #' @export
-prepareClusterData <- function(data, scenario) {
+prepareClusterData <- function(data, scenario, len_exclude = NULL) {
 	data <- recalcSpeciesFractions(as.data.frame(data), scenario)
 	vars <- selectScenario(scenario)
 	if (any(c("mean_hbf", "hbf_cat") %in% vars)) {
@@ -49,14 +98,23 @@ prepareClusterData <- function(data, scenario) {
 			stop("Scenario '", scenario, "' uses HBF: data needs a column 'hbf_outlier'")
 		data <- data[data$hbf_outlier %in% "valid", , drop = FALSE]
 	}
-	if ("mean_len" %in% vars) {
-		if (!"len_source" %in% names(data))
-			stop("Scenario '", scenario, "' uses length: data needs a column 'len_source'")
-		data <- data[!data$len_source %in% "imputed", , drop = FALSE]
+	len_vars <- intersect(c("mean_len", "sd_len"), vars)
+	if (length(len_vars)) {
+		miss <- setdiff(len_vars, names(data))
+		if (length(miss)) stop("data is missing column(s): ", paste(miss, collapse = ", "))
+		len_exclude <- .checkLenExclude(data, len_exclude)
+		keep <- stats::complete.cases(data[, len_vars, drop = FALSE])
+		if (length(len_exclude)) keep <- keep & !data$len_source %in% len_exclude
+		data <- data[keep, , drop = FALSE]
 	}
 	rownames(data) <- NULL
 	data
 }
+
+
+## Number of components with a non-zero variance (at least 2): species
+## fractions sum to 1, so the last component of such a set is empty.
+.nInformativePC <- function(pca_res) max(2L, sum(pca_res$sdev > 1e-8 * pca_res$sdev[1]))
 
 
 #' Run the clustering
@@ -82,12 +140,18 @@ prepareClusterData <- function(data, scenario) {
 #' @param scenario Scenario string, as passed to [selectScenario()].
 #' @param outdir Folder where `cluster_diagnostics.RDS` is written (created
 #'   if needed). `NULL` (default) writes nothing.
-#' @param n_pc Number of principal components kept. `0` (default) uses
-#'   `pca_method`.
-#' @param pca_method `"n_components"` (number of species in the scenario
+#' @param n_pc Number of principal components kept (default 4), reduced to
+#'   the number of components with a non-zero variance if the scenario has
+#'   fewer. `0` chooses the number with `pca_method` instead.
+#' @param pca_method Used when `n_pc = 0`, or when it is given without
+#'   `n_pc`: `"n_components"` (number of species in the scenario
 #'   minus one, [nSpeciesComponents()]) or `"threshold"` (enough components
 #'   to explain `pca_variance_threshold` of the variance).
 #' @param pca_variance_threshold Used when `pca_method = "threshold"`.
+#' @param len_exclude Values of `len_source` whose lengths are not used
+#'   ([prepareClusterData()]). `NULL` (default) uses every length that is not
+#'   missing. Saved in the diagnostics, and applied by default by
+#'   [clusterReport()] and [breakpointReport()].
 #' @param fit_years Years used to fit the scaling, the PCA and kmeans,
 #'   `c(first, last)`. Rows outside are only assigned to the clusters.
 #' @param sample_no Rows per gap statistic replicate.
@@ -102,7 +166,7 @@ prepareClusterData <- function(data, scenario) {
 #'   per K, the last column holding the value used to rank each cluster, and
 #'   the criterion as `cluster_order_by`. Read it with [clusterLabels()].
 #' @param seed Seed of the run (the caller's RNG state is restored).
-#' @param verbose Print progress messages.
+#' @param verbose Print progress messages, including the length sources used.
 #'
 #' @return The diagnostics list (invisibly when `outdir` is given). Besides
 #'   the fitted objects, it holds the run settings (`settings`), the data
@@ -110,36 +174,42 @@ prepareClusterData <- function(data, scenario) {
 #'   and the package version.
 #'
 #' @examples
-#' \dontrun{
 #' mock <- tempfile(fileext = ".RDS")
 #' saveRDS(mockLonglineData(), mock)
-#' diag <- runClustering(mock, "sp_hbf_latabs", outdir = "mock_outputs",
-#'                       sample_no = 100, max_k = 10)
+#' diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+#'                       max_k = 6, B = 5)
+#' diag$freq_df
+#' \dontrun{
 #' clusterReport(diag, output_file = "mock_report.pdf")
 #' }
 #'
 #' @family clustering pipeline
 #' @export
 runClustering <- function(data, scenario, outdir = NULL,
-						  n_pc = 0, pca_method = c("n_components", "threshold"),
-						  pca_variance_threshold = 0.7, fit_years = c(1990, 2022),
+						  n_pc = 4, pca_method = c("n_components", "threshold"),
+						  pca_variance_threshold = 0.7, len_exclude = NULL, fit_years = c(1990, 2022),
 						  sample_no = 20000, kmeans_set = 15, max_k = 20,
 						  iter_max = 1e6, nstart = 10, B = 25, ncores = 1,
 						  order_by = "yft_w", seed = 123, verbose = TRUE) {
+	default_pc <- missing(n_pc)
+	if (default_pc && !missing(pca_method)) n_pc <- 0
 	pca_method <- match.arg(pca_method)
 	say <- function(...) if (verbose) message(...)
 	settings <- list(scenario = scenario, n_pc = n_pc, pca_method = pca_method,
 					 pca_variance_threshold = pca_variance_threshold,
+					 len_exclude = as.character(len_exclude),
 					 fit_years = fit_years, sample_no = sample_no,
 					 kmeans_set = kmeans_set, max_k = max_k, iter_max = iter_max,
 					 nstart = nstart, B = B, order_by = order_by, seed = seed)
 
 	input <- .readClusterInput(data)
-	df    <- prepareClusterData(input$df, scenario)
+	df    <- prepareClusterData(input$df, scenario, len_exclude)
 	vars  <- selectScenario(scenario)
 	miss  <- setdiff(c(vars, "ymd"), names(df))
 	if (length(miss)) stop("data is missing column(s): ", paste(miss, collapse = ", "))
 	say("Variables: ", paste(vars, collapse = ", "), "; ", nrow(df), " valid rows")
+	say(if (any(c("mean_len", "sd_len") %in% vars)) .lenSourceText(input$df, len_exclude) else
+		"Length data: not used by this scenario.")
 
 	## Fit rows, scaling and PCA
 	yrs     <- as.integer(format(df$ymd, "%Y"))
@@ -151,12 +221,14 @@ runClustering <- function(data, scenario, outdir = NULL,
 	pca_scaled   <- applyScaleParams(select_dat, scale_params)
 	pca_res      <- customPCA(pca_scaled[idx_fit, , drop = FALSE],
 							  variance_threshold = pca_variance_threshold, print_it = FALSE)
-	max_pc <- ncol(pca_res$x)
+	if (ncol(pca_res$x) < 2) stop("The clustering needs at least 2 variables")
+	max_pc <- .nInformativePC(pca_res)
 
-	if (n_pc > 0) {
-		if (n_pc != round(n_pc) || n_pc < 2) stop("n_pc must be an integer >= 2, got ", n_pc)
+	if (n_pc != 0) {
+		if (n_pc != round(n_pc) || n_pc < 2) stop("n_pc must be 0 or an integer >= 2, got ", n_pc)
 		if (n_pc > max_pc) {
-			warning("n_pc = ", n_pc, " exceeds the ", max_pc, " PCs available; using ", max_pc)
+			txt <- paste0("n_pc = ", n_pc, " exceeds the ", max_pc, " PCs available; using ", max_pc)
+			if (default_pc) say(txt) else warning(txt)
 			n_pc <- max_pc
 		}
 		pca_res$no_var <- as.integer(n_pc)
@@ -263,6 +335,12 @@ runClustering <- function(data, scenario, outdir = NULL,
 #' @return The prepared data frame. Stops if its number of rows differs from
 #'   the clustering's.
 #'
+#' @examples
+#' mock <- mockLonglineData()
+#' diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+#'                       max_k = 6, B = 5, verbose = FALSE)
+#' nrow(clusterData(diag, mock))
+#'
 #' @family clustering pipeline
 #' @export
 clusterData <- function(diagnostics, data = NULL) {
@@ -282,7 +360,7 @@ clusterData <- function(diagnostics, data = NULL) {
 		warning("The data file changed since the clustering (different MD5 checksum): ",
 				input$path)
 	scenario <- diagnostics$scenario
-	df <- prepareClusterData(input$df, scenario)
+	df <- prepareClusterData(input$df, scenario, .clusteringLenExclude(diagnostics))
 	if (nrow(df) != nrow(diagnostics$cluster_k))
 		stop("The prepared data have ", nrow(df), " rows; the clustering had ",
 			 nrow(diagnostics$cluster_k), ". This is not the clustered dataset.")

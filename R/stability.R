@@ -107,6 +107,16 @@ utils::globalVariables(c("source", "panel", "jaccard", "share", "year",
 #'     replicates.}
 #' }
 #'
+#' @examples
+#' mock <- mockLonglineData()
+#' diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+#'                       max_k = 6, B = 5, verbose = FALSE)
+#' dat  <- clusterData(diag, mock)
+#' k    <- names(diag$kmeans_full)[1]
+#' fit    <- fitRows(diag, dat)
+#' scores <- pcaScores(diag, dat)[fit, ]
+#' centroidVariability(diag, k, scores)$stats
+#'
 #' @family stability diagnostics
 #' @export
 centroidVariability <- function(diagnostics, k, scores) {
@@ -160,6 +170,16 @@ centroidVariability <- function(diagnostics, k, scores) {
 #'
 #' @return A ggplot object.
 #'
+#' @examples
+#' mock <- mockLonglineData()
+#' diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+#'                       max_k = 6, B = 5, verbose = FALSE)
+#' dat  <- clusterData(diag, mock)
+#' k    <- names(diag$kmeans_full)[1]
+#' fit    <- fitRows(diag, dat)
+#' scores <- pcaScores(diag, dat)[fit, ]
+#' plotCentroidVariability(centroidVariability(diag, k, scores))
+#'
 #' @family stability diagnostics
 #' @importFrom ggplot2 ggplot aes geom_point facet_wrap scale_shape_manual scale_alpha_manual labs theme_bw theme
 #' @export
@@ -177,6 +197,7 @@ plotCentroidVariability <- function(cv) {
 		geom_point(size = 2.5) +
 		facet_wrap(~ panel, scales = "free") +
 		scale_shape_manual(values = c("replicate" = 4, "full fit" = 16), drop = FALSE) +
+		ggplot2::scale_colour_manual(values = .clusterPalette(pts$cluster)) +
 		scale_alpha_manual(values = c("replicate" = 0.4, "full fit" = 1), guide = "none") +
 		labs(x = "PC1", y = NULL, colour = "Cluster", shape = NULL) +
 		theme_bw() +
@@ -202,6 +223,16 @@ plotCentroidVariability <- function(cv) {
 #' @return A list with `summary` (one row per cluster: `jaccard`, the mean
 #'   over replicates, and `jaccard_min`, the worst replicate) and `values`
 #'   (one row per cluster and replicate).
+#'
+#' @examples
+#' mock <- mockLonglineData()
+#' diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+#'                       max_k = 6, B = 5, verbose = FALSE)
+#' dat  <- clusterData(diag, mock)
+#' k    <- names(diag$kmeans_full)[1]
+#' fit    <- fitRows(diag, dat)
+#' scores <- pcaScores(diag, dat)[fit, ]
+#' jaccardStability(diag, scores, clusterLabels(diag, k)[fit])$summary
 #'
 #' @family stability diagnostics
 #' @export
@@ -232,6 +263,16 @@ jaccardStability <- function(diagnostics, scores, cluster) {
 #' @param js Output of [jaccardStability()].
 #'
 #' @return A ggplot object.
+#'
+#' @examples
+#' mock <- mockLonglineData()
+#' diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+#'                       max_k = 6, B = 5, verbose = FALSE)
+#' dat  <- clusterData(diag, mock)
+#' k    <- names(diag$kmeans_full)[1]
+#' fit    <- fitRows(diag, dat)
+#' scores <- pcaScores(diag, dat)[fit, ]
+#' plotJaccard(jaccardStability(diag, scores, clusterLabels(diag, k)[fit]))
 #'
 #' @family stability diagnostics
 #' @importFrom ggplot2 ggplot aes geom_boxplot geom_hline scale_y_continuous labs
@@ -273,6 +314,11 @@ plotJaccard <- function(js) {
 #'     Years without rows inside the range get share 0.}
 #' }
 #'
+#' @examples
+#' mock <- mockLonglineData()
+#' cl   <- match(mock$mock_strategy, unique(mock$mock_strategy))
+#' temporalStability(format(mock$ymd, "%Y"), cl)$summary
+#'
 #' @family stability diagnostics
 #' @export
 temporalStability <- function(year, cluster, threshold = 0.01, eps = 0.001) {
@@ -312,14 +358,20 @@ temporalStability <- function(year, cluster, threshold = 0.01, eps = 0.001) {
 #' @return A ggplot object (stacked areas of each cluster's share of the
 #'   year's rows).
 #'
+#' @examples
+#' mock <- mockLonglineData()
+#' cl   <- match(mock$mock_strategy, unique(mock$mock_strategy))
+#' plotTemporalShare(temporalStability(format(mock$ymd, "%Y"), cl))
+#'
 #' @family stability diagnostics
-#' @importFrom ggplot2 ggplot aes geom_area scale_y_continuous labs
+#' @importFrom ggplot2 ggplot aes geom_area scale_y_continuous scale_fill_manual labs
 #' @export
 plotTemporalShare <- function(ts) {
 	d <- ts$share
 	d$cluster <- factor(d$cluster, levels = sort(unique(d$cluster)))
 	ggplot(d, aes(year, share, fill = cluster)) +
 		geom_area(colour = "white", linewidth = 0.2) +
+		scale_fill_manual(values = .clusterPalette(d$cluster)) +
 		scale_y_continuous(labels = function(x) paste0(round(100 * x), "%"),
 						   expand = c(0, 0)) +
 		labs(x = "Year", y = "Share of the year's rows", fill = "Cluster") +
@@ -359,6 +411,17 @@ plotTemporalShare <- function(ts) {
 #'     silhouettes, `z` = (`overall` - `mean`) / `sd`, `n` and `size`.}
 #'   \item{`n_samples`}{samples with at least 2 clusters.}
 #' }
+#'
+#' @examples
+#' mock <- mockLonglineData()
+#' diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+#'                       max_k = 6, B = 5, verbose = FALSE)
+#' dat  <- clusterData(diag, mock)
+#' k    <- names(diag$kmeans_full)[1]
+#' fit    <- fitRows(diag, dat)
+#' scores <- pcaScores(diag, dat)[fit, ]
+#' silhouetteStats(scores, clusterLabels(diag, k)[fit],
+#'                 samples = subsampleReplicates(diag$sample_indices, 50, seed = 1))$per_cluster
 #'
 #' @family stability diagnostics
 #' @export
@@ -413,6 +476,17 @@ silhouetteStats <- function(scores, cluster, samples = NULL, n_null = 0,
 #' @param ss Output of [silhouetteStats()].
 #'
 #' @return A ggplot object.
+#'
+#' @examples
+#' mock <- mockLonglineData()
+#' diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+#'                       max_k = 6, B = 5, verbose = FALSE)
+#' dat  <- clusterData(diag, mock)
+#' k    <- names(diag$kmeans_full)[1]
+#' fit    <- fitRows(diag, dat)
+#' scores <- pcaScores(diag, dat)[fit, ]
+#' plotSilhouette(silhouetteStats(scores, clusterLabels(diag, k)[fit],
+#'                                samples = subsampleReplicates(diag$sample_indices, 50, seed = 1)))
 #'
 #' @family stability diagnostics
 #' @importFrom ggplot2 ggplot aes geom_point geom_errorbar geom_hline labs

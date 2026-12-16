@@ -35,6 +35,15 @@ Without \code{raw}, the labels are those of the rows of the clustered dataset
 kmeans labels are converted instead, e.g. those of another dataset assigned
 to the saved centroids with \code{\link[=assignClusters]{assignClusters()}}.
 }
+\examples{
+mock <- mockLonglineData()
+diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+                      max_k = 6, B = 5, verbose = FALSE)
+dat  <- clusterData(diag, mock)
+k    <- names(diag$kmeans_full)[1]
+table(clusterLabels(diag, k), dat$mock_strategy)
+
+}
 \seealso{
 Other diagnostics:
 \code{\link[=clusterReport]{clusterReport()}},

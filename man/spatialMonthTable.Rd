@@ -23,6 +23,13 @@ A list (\code{mi}, \code{n}, \code{slon}, \code{slat}).
 Pre-computation for the composition / relocation test of
 \code{\link[=analyseBreakpoints]{analyseBreakpoints()}}; build once per cluster.
 }
+\examples{
+mock <- mockLonglineData()
+mock$cluster <- match(mock$mock_strategy, unique(mock$mock_strategy))
+mock$date    <- mock$ymd
+str(spatialMonthTable(mock, cluster_id = 1))
+
+}
 \seealso{
 Other breakpoint analysis:
 \code{\link[=aggregateClusterTimeSeries]{aggregateClusterTimeSeries()}},

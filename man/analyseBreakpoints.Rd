@@ -65,8 +65,27 @@ Data frame, one row per significant change (0 rows if none).
 around (used by \code{\link[=inspectBreakpoint]{inspectBreakpoint()}} to reproduce it).
 }
 \description{
-See the file header of R/breakpoints.R and breakpoint_report.qmd for the
-method, its calibration and detection limits.
+Candidate changes are proposed by EnvCpt (or PELT), then each is refitted
+locally as a lasting change spread over some months (ramp) or a decaying
+one (pulse), compared with a timescale, and tested for a change of fleet
+composition or position. The method, the labels and the detection limits
+are described in the PDF made by \code{\link[=breakpointReport]{breakpointReport()}}.
+}
+\details{
+If the detector fails, a warning gives its error message and 0 rows are
+returned: no change was looked for, which is not the same as no change
+found.
+}
+\examples{
+\dontrun{
+mock <- mockLonglineData(breakpoints = TRUE)
+mock$cluster <- match(mock$mock_strategy, unique(mock$mock_strategy))
+mock$date    <- mock$ymd
+ts  <- aggregateClusterTimeSeries(mock)
+ts1 <- ts[ts$cluster == 1, ]
+analyseBreakpoints(ts1$date, ts1$CPUE, "CPUE", ts1$mean_len)
+}
+
 }
 \seealso{
 Other breakpoint analysis:

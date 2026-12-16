@@ -48,6 +48,19 @@ A manual change gets the label it would have had if it had been
 detected; \code{local_test_pass} says whether it would have passed the local
 test, and \code{envcpt} shows why EnvCpt did or did not propose it.
 }
+\examples{
+\dontrun{
+mock <- mockLonglineData(breakpoints = TRUE)
+mock$cluster <- match(mock$mock_strategy, unique(mock$mock_strategy))
+mock$date    <- mock$ymd
+ts  <- aggregateClusterTimeSeries(mock)
+ctx <- breakpointContext(ts, mock)
+ins <- inspectBreakpoint(ctx, row = ctx$bp[1, ])
+ins$rules
+inspectBreakpoint(ctx, cluster = 1, variable = "CPUE", at = "2010-01-15")$label
+}
+
+}
 \seealso{
 Other breakpoint analysis:
 \code{\link[=aggregateClusterTimeSeries]{aggregateClusterTimeSeries()}},

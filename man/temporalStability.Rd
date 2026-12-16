@@ -35,6 +35,12 @@ Share of each year's rows in each cluster. Gradual trends are expected;
 what this flags is a cluster that disappears and reappears, or jumps
 from year to year.
 }
+\examples{
+mock <- mockLonglineData()
+cl   <- match(mock$mock_strategy, unique(mock$mock_strategy))
+temporalStability(format(mock$ymd, "\%Y"), cl)$summary
+
+}
 \seealso{
 Other stability diagnostics:
 \code{\link[=centroidVariability]{centroidVariability()}},

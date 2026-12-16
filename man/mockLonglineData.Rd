@@ -16,7 +16,7 @@ mockLonglineData(
 \code{FALSE}.}
 
 \item{n_per_month}{Rows per strategy and month. Default 3 without
-breakpoints (a small dataset), 40 with them (the breakpoint analysis
+breakpoints (a small dataset), 25 with them (the breakpoint analysis
 needs many rows per month).}
 
 \item{years}{Years simulated. Rows before the clustering's fit years are
@@ -66,6 +66,12 @@ The breakpoint analysis then finds them in the clusters that the
 clustering recovers. Cluster numbers follow the clustering (ordered by
 yellowfin catch), not the strategy order; column \code{mock_strategy} gives the
 strategy behind each row.
+
+About 2 \% of the rows have no valid HBF (\code{mean_hbf} is \code{NA} and
+\code{hbf_outlier} gives the reason). \code{len_source} gives the origin of each
+length: \code{"operational_real"}, \code{"operational_proxy"}, \code{"aggregated_year"},
+\code{"aggregated_allyear"} (lengths of other years, which do not follow the
+planted changes) or \code{NA} for rows without a length (about 7 \%).
 }
 \examples{
 mock <- mockLonglineData()

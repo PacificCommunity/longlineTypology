@@ -1,0 +1,9 @@
+bibentry(
+	bibtype = "Manual",
+	title   = "longlineTypology: Clustering Analysis for Longline Fisheries Data",
+	author  = person("Romain", "Forestier"),
+	year    = "2026",
+	note    = paste("R package version", meta$Version),
+	url     = "https://github.com/PacificCommunity/longlineTypology",
+	header  = "To cite longlineTypology in publications use:"
+)

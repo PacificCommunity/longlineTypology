@@ -101,6 +101,13 @@ utils::globalVariables(c("cluster", "variable", "value", "metric", "m"))
 #'
 #' @return Integer vector of row positions in `data`.
 #'
+#' @examples
+#' mock <- mockLonglineData()
+#' diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+#'                       max_k = 6, B = 5, verbose = FALSE)
+#' dat  <- clusterData(diag, mock)
+#' range(dat$ymd[fitRows(diag, dat)])
+#'
 #' @family diagnostics
 #' @export
 fitRows <- function(diagnostics, data) {
@@ -134,6 +141,14 @@ fitRows <- function(diagnostics, data) {
 #'
 #' @return Integer vector, one label per row of the clustered dataset, or per
 #'   element of `raw`.
+#'
+#' @examples
+#' mock <- mockLonglineData()
+#' diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+#'                       max_k = 6, B = 5, verbose = FALSE)
+#' dat  <- clusterData(diag, mock)
+#' k    <- names(diag$kmeans_full)[1]
+#' table(clusterLabels(diag, k), dat$mock_strategy)
 #'
 #' @family diagnostics
 #' @export
@@ -176,6 +191,13 @@ clusterLabels <- function(diagnostics, k, reorder = TRUE, raw = NULL) {
 #'
 #' @return A matrix of PC scores (one row per row of `data`, the
 #'   `diagnostics$n_components` retained PCs).
+#'
+#' @examples
+#' mock <- mockLonglineData()
+#' diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+#'                       max_k = 6, B = 5, verbose = FALSE)
+#' dat  <- clusterData(diag, mock)
+#' head(pcaScores(diag, dat))
 #'
 #' @family diagnostics
 #' @export
@@ -224,6 +246,15 @@ pcaScores <- function(diagnostics, data) {
 #'
 #' @return A named list of ggplot objects: `scree`, `loadings` and, if
 #'   `scores` is given, `scatter`.
+#'
+#' @examples
+#' mock <- mockLonglineData()
+#' diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+#'                       max_k = 6, B = 5, verbose = FALSE)
+#' dat  <- clusterData(diag, mock)
+#' p <- plotPCA(diag$pca_res, pcaScores(diag, dat))
+#' p$loadings
+#' p$scatter
 #'
 #' @family diagnostics
 #' @importFrom ggplot2 ggplot aes geom_point geom_hline geom_vline geom_text geom_segment geom_col geom_line geom_path scale_colour_identity coord_equal arrow unit labs theme_minimal
@@ -325,6 +356,9 @@ plotPCA <- function(pca_res, scores = NULL, max_points = 1e4, seed = 1) {
 #'
 #' @return A list of integer vectors, same length as `sample_indices`.
 #'
+#' @examples
+#' lengths(subsampleReplicates(list(1:10, 1:200), size = 50, seed = 1))
+#'
 #' @family diagnostics
 #' @export
 subsampleReplicates <- function(sample_indices, size = 3000, seed = NULL) {
@@ -361,6 +395,14 @@ subsampleReplicates <- function(sample_indices, size = 3000, seed = NULL) {
 #'
 #' @return A dataframe with columns `cluster`, `variable`, `metric`, `m`
 #'   (mean over samples) and `s` (sd over samples; `NA` with one sample).
+#'
+#' @examples
+#' if (requireNamespace("randomForest", quietly = TRUE)) {
+#'   mock <- recalcSpeciesFractions(mockLonglineData(), "sp")
+#'   vi <- varImportance(mock, selectScenario("sp_latabs"), mock$mock_strategy,
+#'                       samples = list(1:500), seed = 1, ntree = 50)
+#'   head(vi)
+#' }
 #'
 #' @family diagnostics
 #' @export
@@ -413,6 +455,14 @@ varImportance <- function(data, variables, cluster, samples = NULL, seed = NULL,
 #'
 #' @return A named list of ggplot objects, one per metric.
 #'
+#' @examples
+#' if (requireNamespace("randomForest", quietly = TRUE)) {
+#'   mock <- recalcSpeciesFractions(mockLonglineData(), "sp")
+#'   vi <- varImportance(mock, selectScenario("sp_latabs"), mock$mock_strategy,
+#'                       samples = list(1:500), seed = 1, ntree = 50)
+#'   plotVarImportance(vi, metrics = "MeanDecreaseAccuracy")
+#' }
+#'
 #' @family diagnostics
 #' @importFrom ggplot2 ggplot aes geom_tile labs theme_bw theme
 #' @export
@@ -452,6 +502,16 @@ plotVarImportance <- function(vi, metrics = unique(vi$metric), variable_order = 
 #' @return A list of two ggplot objects: `by_cluster` (one panel per
 #'   cluster) and `by_variable` (one panel per variable).
 #'
+#' @examples
+#' mock <- mockLonglineData()
+#' diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+#'                       max_k = 6, B = 5, verbose = FALSE)
+#' dat  <- clusterData(diag, mock)
+#' k    <- names(diag$kmeans_full)[1]
+#' p <- plotClusterVar(dat, diag$pca_select, clusterLabels(diag, k))
+#' p$by_cluster
+#' p$by_variable
+#'
 #' @family diagnostics
 #' @importFrom ggplot2 ggplot aes geom_boxplot labs scale_y_continuous facet_wrap scale_fill_manual theme element_text element_blank
 #' @export
@@ -470,8 +530,9 @@ plotClusterVar <- function(data, variables, cluster, limits = NULL) {
 	}))
 	long$variable <- factor(long$variable, levels = variables)
 	long$cluster  <- factor(long$cluster, levels = sort(unique(long$cluster)))
-	## one colour per variable, from the cluster palette
-	var_cols <- stats::setNames(clusterColours(length(variables)), variables)
+	## by_cluster: one pastel colour per variable, distinct from the cluster
+	## colours; by_variable: the colour of each cluster
+	var_cols <- stats::setNames(grDevices::hcl.colors(length(variables), "Pastel 1"), variables)
 	th <- customTheme() + theme(legend.position = "none", panel.border = element_blank(),
 								strip.background = element_blank(),
 								axis.text.x = element_text(angle = 45, hjust = 1))
@@ -482,9 +543,9 @@ plotClusterVar <- function(data, variables, cluster, limits = NULL) {
 			scale_y_continuous(limits = c(0, 1)) +
 			facet_wrap(~ cluster, nrow = 1, labeller = function(l) list(paste("cluster", l$cluster))) +
 			labs(x = NULL, y = "Scaled value") + th,
-		by_variable = ggplot(long, aes(cluster, value, fill = variable)) +
+		by_variable = ggplot(long, aes(cluster, value, fill = cluster)) +
 			geom_boxplot(outlier.shape = NA, coef = 0) +
-			scale_fill_manual(values = var_cols) +
+			scale_fill_manual(values = .clusterPalette(cluster)) +
 			scale_y_continuous(limits = c(0, 1)) +
 			facet_wrap(~ variable, nrow = 1) +
 			labs(x = "Cluster", y = "Scaled value") + th)
@@ -502,10 +563,15 @@ plotClusterVar <- function(data, variables, cluster, limits = NULL) {
 #'
 #' Sections, in report order:
 #' \describe{
+#'   \item{`"settings"`}{data file, length sources, package version and
+#'     settings of the clustering.}
 #'   \item{`"pca"`}{loadings table, scree plot, correlation circle and score
 #'     scatter of all rows ([plotPCA()]).}
 #'   \item{`"gap"`}{gap profiles of the replicates ([plotGapSet()]) and the
 #'     number of replicates selecting each K.}
+#'   \item{`"summary"`}{per K, size, catch composition, HBF, length,
+#'     latitude and years of each cluster ([clusterTable()]) and its flags
+#'     ([clusterGroupTable()]), fit years.}
 #'   \item{`"centroids"`}{per K, variability of the replicate centroids
 #'     around the full-fit centroids ([centroidVariability()]).}
 #'   \item{`"jaccard"`}{per K, Jaccard stability of each cluster across the
@@ -540,7 +606,7 @@ plotClusterVar <- function(data, variables, cluster, limits = NULL) {
 #' @param data `NULL` (default) to reload the data from
 #'   `diagnostics$data_path`, or the data given to [runClustering()] (data
 #'   frame or path). Prepared with [clusterData()] in both cases.
-#' @param sections Sections to include (see Details).
+#' @param sections Sections to include (see Details). Default: all.
 #' @param k Values of K reported in the per-K sections. `NULL` (default)
 #'   reports every K of the diagnostics.
 #' @param output_file Path of the PDF.
@@ -564,6 +630,12 @@ plotClusterVar <- function(data, variables, cluster, limits = NULL) {
 #' @param var_limits Passed to [plotClusterVar()] as `limits`.
 #' @param title Title of the report.
 #' @param quiet Passed to [rmarkdown::render()].
+#' @param len_exclude Values of `len_source` whose lengths are left out of
+#'   the tables, the mean length maps and the mean length series. `NULL`
+#'   (default): those excluded from the clustering (`len_exclude` of
+#'   [runClustering()]). `character(0)` uses every length. The sources used
+#'   are printed and written in the report.
+#' @param top_n Flags listed in the flag table; the others are summed.
 #'
 #' @return The path of the PDF, invisibly.
 #'
@@ -577,20 +649,18 @@ plotClusterVar <- function(data, variables, cluster, limits = NULL) {
 #' @family diagnostics
 #' @export
 clusterReport <- function(diagnostics, data = NULL,
-						  sections = c("pca", "gap", "centroids", "jaccard", "silhouette",
-									   "varimp", "vardist", "temporal", "dominance", "maps",
-									   "breakpoints"),
+						  sections = c("settings", "pca", "gap", "summary", "centroids", "jaccard",
+									   "silhouette", "varimp", "vardist", "temporal", "dominance",
+									   "maps", "breakpoints"),
 						  k = NULL, output_file = "cluster_report.pdf",
 						  subsample_size = 3000, seed = 123,
 						  null_silhouette = FALSE, n_null = 100, share_threshold = 0.01, breakpoint_args = list(),
 						  dom_cell_size = 5, map_cell_size = 1, map_limits = NULL, map_per_fig = 6,
 						  var_limits = NULL, title = "Clustering diagnostics report",
-						  quiet = TRUE) {
+						  quiet = TRUE, len_exclude = NULL, top_n = 12) {
 	if (!requireNamespace("rmarkdown", quietly = TRUE))
 		stop("clusterReport() needs the 'rmarkdown' package.")
-	sections <- match.arg(sections, c("pca", "gap", "centroids", "jaccard", "silhouette",
-									  "varimp", "vardist", "temporal", "dominance", "maps",
-									  "breakpoints"), several.ok = TRUE)
+	sections <- match.arg(sections, several.ok = TRUE)
 	if ("varimp" %in% sections && !requireNamespace("randomForest", quietly = TRUE))
 		stop("The 'varimp' section needs the 'randomForest' package.")
 
@@ -608,11 +678,15 @@ clusterReport <- function(diagnostics, data = NULL,
 	data     <- clusterData(diagnostics, data)
 	scores   <- pcaScores(diagnostics, data)
 	fit_rows <- fitRows(diagnostics, data)
+	len_exclude <- .checkLenExclude(data, .reportLenExclude(diagnostics, len_exclude))
+	len_sources <- .lenSourceText(data[fit_rows, , drop = FALSE], len_exclude)
+	message(len_sources)
 
 	.renderReport("cluster_report.Rmd", output_file, title, quiet, list(
 		diagnostics = diagnostics, data = data, scores = scores, fit_rows = fit_rows,
 		sections = sections, ks = ks, subsample_size = subsample_size, seed = seed,
 		null_silhouette = null_silhouette, n_null = n_null, share_threshold = share_threshold,
 		var_limits = var_limits, breakpoint_args = breakpoint_args, dom_cell_size = dom_cell_size,
-		map_cell_size = map_cell_size, map_limits = map_limits, map_per_fig = map_per_fig))
+		map_cell_size = map_cell_size, map_limits = map_limits, map_per_fig = map_per_fig,
+		len_exclude = len_exclude, len_sources = len_sources, top_n = top_n))
 }

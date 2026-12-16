@@ -16,6 +16,7 @@ breakpointReport(
   output_file = "breakpoint_report.pdf",
   title = "Breakpoint report",
   quiet = TRUE,
+  len_exclude = NULL,
   ...
 )
 }
@@ -48,6 +49,11 @@ Default \code{FALSE}.}
 \item{title}{Title of the report.}
 
 \item{quiet}{Passed to \code{\link[rmarkdown:render]{rmarkdown::render()}}.}
+
+\item{len_exclude}{Values of \code{len_source} whose lengths are not used, e.g.
+\code{"aggregated_allyear"}. \code{NULL} (default): those excluded from the
+clustering (\code{len_exclude} of \code{\link[=runClustering]{runClustering()}}). \code{character(0)} uses
+every length.}
 
 \item{...}{Settings of the analysis, passed to \code{\link[=breakpointContext]{breakpointContext()}}
 (e.g. \code{window}, \code{alpha}, \code{spatial_window}).}

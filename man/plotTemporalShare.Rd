@@ -16,6 +16,12 @@ year's rows).
 \description{
 Plot the cluster shares through time
 }
+\examples{
+mock <- mockLonglineData()
+cl   <- match(mock$mock_strategy, unique(mock$mock_strategy))
+plotTemporalShare(temporalStability(format(mock$ymd, "\%Y"), cl))
+
+}
 \seealso{
 Other stability diagnostics:
 \code{\link[=centroidVariability]{centroidVariability()}},

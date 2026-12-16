@@ -40,6 +40,17 @@ utils::globalVariables(c("date", "what", "value", "fit", "d", "stat", "in_ci", "
 #' @param detector,detector_args,deseason,window,alpha,transient_tau_frac,spatial_alpha,Linf,K,t0
 #'   As in [analyseBreakpoints()].
 #' @return A list of class `bpContext`.
+#'
+#' @examples
+#' \dontrun{
+#' mock <- mockLonglineData(breakpoints = TRUE)
+#' mock$cluster <- match(mock$mock_strategy, unique(mock$mock_strategy))
+#' mock$date    <- mock$ymd
+#' ts  <- aggregateClusterTimeSeries(mock)
+#' ctx <- breakpointContext(ts, mock)
+#' ctx$bp
+#' }
+#'
 #' @family breakpoint analysis
 #' @export
 breakpointContext <- function(ts, df, bp = NULL, variables = c("CPUE", "mean_len", "mean_hbf"),
@@ -80,6 +91,12 @@ breakpointContext <- function(ts, df, bp = NULL, variables = c("CPUE", "mean_len
 #'
 #' @param bp Output of [analyseClusterBreakpoints()].
 #' @return `bp` reordered, with a `priority` column (1 = most concerning).
+#'
+#' @examples
+#' bp <- data.frame(cluster = 1:2, variable = "CPUE", label = c("gradual", "unexplained"),
+#'                  start_date = as.Date("2000-01-15"), common = FALSE)
+#' rankBreakpoints(bp)
+#'
 #' @family breakpoint analysis
 #' @export
 rankBreakpoints <- function(bp) {
@@ -96,7 +113,7 @@ rankBreakpoints <- function(bp) {
 
 ## Smallest value an observed statistic must EXCEED for the empirical p of
 ## .bpSpatialTest() to fall below alpha. -Inf: any value passes; NA: no value
-## can pass (too few null positions, see breakpoint_report.qmd).
+## can pass (too few null positions).
 .bpEmpThreshold <- function(v, alpha) {
 	v <- sort(v[!is.na(v)], decreasing = TRUE); N <- length(v)
 	if (!N) return(NA_real_)
@@ -168,6 +185,19 @@ rankBreakpoints <- function(bp) {
 #' @param spatial_windows Spatial windows (months) for the sensitivity table.
 #' @param envcpt Run EnvCpt on the series to report its model comparison.
 #' @return A list of class `bpInspection`; see [plotInspection()].
+#'
+#' @examples
+#' \dontrun{
+#' mock <- mockLonglineData(breakpoints = TRUE)
+#' mock$cluster <- match(mock$mock_strategy, unique(mock$mock_strategy))
+#' mock$date    <- mock$ymd
+#' ts  <- aggregateClusterTimeSeries(mock)
+#' ctx <- breakpointContext(ts, mock)
+#' ins <- inspectBreakpoint(ctx, row = ctx$bp[1, ])
+#' ins$rules
+#' inspectBreakpoint(ctx, cluster = 1, variable = "CPUE", at = "2010-01-15")$label
+#' }
+#'
 #' @family breakpoint analysis
 #' @export
 inspectBreakpoint <- function(ctx, row = NULL, cluster = NULL, variable = NULL, at = NULL,
@@ -362,6 +392,17 @@ inspectBreakpoint <- function(ctx, row = NULL, cluster = NULL, variable = NULL, 
 #'   (duration profile against T_c), `null` (spatial null distributions),
 #'   `shares` (flag shares before / after), `centroids` (flag centroid
 #'   shifts) and `context` (all variables of the cluster around the change).
+#'
+#' @examples
+#' \dontrun{
+#' mock <- mockLonglineData(breakpoints = TRUE)
+#' mock$cluster <- match(mock$mock_strategy, unique(mock$mock_strategy))
+#' mock$date    <- mock$ymd
+#' ts  <- aggregateClusterTimeSeries(mock)
+#' ctx <- breakpointContext(ts, mock)
+#' plotInspection(inspectBreakpoint(ctx, row = ctx$bp[1, ]), ctx)
+#' }
+#'
 #' @family breakpoint analysis
 #' @export
 plotInspection <- function(ins, ctx = NULL) {

@@ -22,6 +22,14 @@ used to fit the scaling, the PCA and kmeans (\code{diagnostics$fit_years}).
 Diagnostics files saved before \code{fit_years} existed were fitted on 1990
 onwards, which is used as the default.
 }
+\examples{
+mock <- mockLonglineData()
+diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+                      max_k = 6, B = 5, verbose = FALSE)
+dat  <- clusterData(diag, mock)
+range(dat$ymd[fitRows(diag, dat)])
+
+}
 \seealso{
 Other diagnostics:
 \code{\link[=clusterLabels]{clusterLabels()}},

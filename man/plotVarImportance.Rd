@@ -21,6 +21,15 @@ A named list of ggplot objects, one per metric.
 One heat map per metric (clusters by variables), each with its own colour
 scale since the metrics have different units.
 }
+\examples{
+if (requireNamespace("randomForest", quietly = TRUE)) {
+  mock <- recalcSpeciesFractions(mockLonglineData(), "sp")
+  vi <- varImportance(mock, selectScenario("sp_latabs"), mock$mock_strategy,
+                      samples = list(1:500), seed = 1, ntree = 50)
+  plotVarImportance(vi, metrics = "MeanDecreaseAccuracy")
+}
+
+}
 \seealso{
 Other diagnostics:
 \code{\link[=clusterLabels]{clusterLabels()}},

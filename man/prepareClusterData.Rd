@@ -4,12 +4,16 @@
 \alias{prepareClusterData}
 \title{Prepare a dataset for clustering}
 \usage{
-prepareClusterData(data, scenario)
+prepareClusterData(data, scenario, len_exclude = NULL)
 }
 \arguments{
 \item{data}{A data frame in the \code{seafisheries} output format.}
 
 \item{scenario}{Scenario string, as passed to \code{\link[=selectScenario]{selectScenario()}}.}
+
+\item{len_exclude}{Values of \code{len_source} whose lengths are not used, e.g.
+\code{"aggregated_allyear"}. \code{NULL} (default) uses every length that is not
+missing. Only acts on scenarios that use length.}
 }
 \value{
 \code{data} with the fractions recomputed and the invalid rows
@@ -23,10 +27,17 @@ clustering and the diagnostics use exactly the same rows:
 \item recompute the species fractions of the scenario
 (\code{\link[=recalcSpeciesFractions]{recalcSpeciesFractions()}});
 \item if the scenario uses HBF, keep rows with \code{hbf_outlier == "valid"};
-\item if the scenario uses length, drop rows with
-\code{len_source == "imputed"}.
+\item if the scenario uses length, drop rows without a length, and rows
+whose \code{len_source} is in \code{len_exclude}.
 }
 Running it on data it already prepared returns the same rows.
+}
+\examples{
+mock <- mockLonglineData()
+nrow(mock)
+nrow(prepareClusterData(mock, "sp_hbf_latabs"))   # valid HBF only
+nrow(prepareClusterData(mock, "sp_len", len_exclude = "aggregated_allyear"))
+
 }
 \seealso{
 Other clustering pipeline:

@@ -16,6 +16,18 @@ A ggplot object.
 Mean silhouette width of each cluster with +/- 1 sd; solid line: mean
 over all points; dashed line: mean of the null reference, if computed.
 }
+\examples{
+mock <- mockLonglineData()
+diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+                      max_k = 6, B = 5, verbose = FALSE)
+dat  <- clusterData(diag, mock)
+k    <- names(diag$kmeans_full)[1]
+fit    <- fitRows(diag, dat)
+scores <- pcaScores(diag, dat)[fit, ]
+plotSilhouette(silhouetteStats(scores, clusterLabels(diag, k)[fit],
+                               samples = subsampleReplicates(diag$sample_indices, 50, seed = 1)))
+
+}
 \seealso{
 Other stability diagnostics:
 \code{\link[=centroidVariability]{centroidVariability()}},

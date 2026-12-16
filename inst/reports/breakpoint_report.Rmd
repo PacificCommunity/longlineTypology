@@ -21,7 +21,7 @@ header-includes:
 ```{r setup, include = FALSE}
 ## Rendered by breakpointReport(), which puts these objects in the rendering
 ## environment: diagnostics, k, bp_data, ts, ctx, bp, card_rows, cards,
-## include_common, manual, detail, top_n.
+## include_common, manual, detail, top_n, len_sources, failed.
 knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE,
 					  fig.width = 7, fig.height = 4)
 library(longlineTypology)
@@ -41,7 +41,12 @@ s <- ctx$settings
 lab_or_common <- function(b) ifelse(b$common, paste0(b$label, " (common)"), b$label)
 ```
 
-Scenario **`r diagnostics$scenario`**, K = **`r k`** clusters, numbered by `clusterLabels()`. Rows of the fit years (`r fit_lab`): `r format(nrow(bp_data), big.mark = " ")`. Data: `r if (is.null(diagnostics$data_path)) "given as a data frame" else paste0("\x60", basename(diagnostics$data_path), "\x60")`. Package version `r as.character(utils::packageVersion("longlineTypology"))`; settings in Appendix B.
+Scenario **`r diagnostics$scenario`**, K = **`r k`** clusters, numbered by `clusterLabels()`. Rows of the fit years (`r fit_lab`): `r format(nrow(bp_data), big.mark = " ")`. Data: `r if (is.null(diagnostics$data_path)) "given as a data frame" else paste0("\x60", basename(diagnostics$data_path), "\x60")`. Package version `r as.character(utils::packageVersion("longlineTypology"))`; settings in Appendix B. `r len_sources`
+
+```{r failed, results = "asis", eval = !is.null(failed)}
+say("**Detector failed on ", nrow(failed), " series, which were not analysed:** ",
+	texEscape(longlineTypology:::.bpFailedText(failed)), ".")
+```
 
 # Summary
 
@@ -70,7 +75,7 @@ The report shows what the breakpoint analysis measured and which rules gave each
 
 ## What the analysis looks for
 
-Each cluster has three monthly series: CPUE (`sum(yft_n) / sum(E)` over the rows of the month), mean length and mean hooks between floats (HBF). Imputed lengths and HBF are left out. The analysis looks, in each series, for a lasting change of level, and then describes it: how large it is, how fast it happened, and whether the fleet making up the cluster changed at the same time.
+Each cluster has three monthly series: CPUE (`sum(yft_n) / sum(E)` over the rows of the month), mean length and mean hooks between floats (HBF). Lengths of the excluded sources and HBF values that were not reported are left out. The analysis looks, in each series, for a lasting change of level, and then describes it: how large it is, how fast it happened, and whether the fleet making up the cluster changed at the same time.
 
 Speeds are compared with a reference timescale **T~c~**, in months:
 
@@ -116,7 +121,7 @@ Each detailed section (section 4) has the same blocks.
 
 **A. The change.** The whole series, deseasoned (the average seasonal cycle removed; CPUE on a log axis, so equal factors look like equal steps). The grey band is the window of the local fit, the orange line the start of the change.
 
-**B. Data behind the change.** Rows of the cluster in the 12 months before the change, during it, and in the 12 months after it. *Rows with value* counts the rows that enter the series (all rows for CPUE, non-imputed values for length and HBF). Few rows per month, or empty months, make the monthly values noisy.
+**B. Data behind the change.** Rows of the cluster in the 12 months before the change, during it, and in the 12 months after it. *Rows with value* counts the rows that enter the series (all rows for CPUE, non-missing values for length and HBF). Few rows per month, or empty months, make the monthly values noisy.
 
 **C. Timing.** Was the change faster or slower than T~c~?
 
@@ -226,7 +231,7 @@ if ("len_source" %in% names(bp_data)) {
 if ("hbf_outlier" %in% names(bp_data))
 	per_year$`valid HBF` <- round(vapply(by_y, function(x) mean(x$hbf_outlier %in% "valid"), numeric(1)), 2)
 print(kab(per_year, caption = paste("All clusters pooled, per year: rows, values of the three variables",
-									"(imputed values left out), share of rows per length source and",
+									"(excluded values left out), share of rows per length source and",
 									"share of rows with valid HBF.")))
 ```
 
@@ -261,7 +266,7 @@ print(kab(do.call(rbind, rows), caption = "Settings of breakpointContext() used 
 
 # Detection limits
 
-From simulations on mock data with the noise level, autocorrelation, seasonality and trends of real clusters (calibration document). Sizes in units of the residual SD of a series; in a typical cluster 6 SD is about a factor 5 in CPUE, 14 cm in mean length and 11 hooks in HBF.
+From simulations on mock data with the noise level, autocorrelation, seasonality and trends of real clusters. Sizes in units of the residual SD of a series; in a typical cluster 6 SD is about a factor 5 in CPUE, 14 cm in mean length and 11 hooks in HBF.
 
 | Variable | Detected in at least 90 % of simulations | Classified abrupt in at least 80 % |
 |:-----------|:-----------------------|:-----------------------|

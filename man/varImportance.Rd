@@ -42,6 +42,15 @@ only, so not capped by the cluster's share of the rows.}
 \item{\code{MeanDecreaseGini}}{total decrease in node impurity.}
 }
 }
+\examples{
+if (requireNamespace("randomForest", quietly = TRUE)) {
+  mock <- recalcSpeciesFractions(mockLonglineData(), "sp")
+  vi <- varImportance(mock, selectScenario("sp_latabs"), mock$mock_strategy,
+                      samples = list(1:500), seed = 1, ntree = 50)
+  head(vi)
+}
+
+}
 \seealso{
 Other diagnostics:
 \code{\link[=clusterLabels]{clusterLabels()}},

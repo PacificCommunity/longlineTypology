@@ -15,8 +15,9 @@ test_that("selectScenario() maps tokens to columns, without duplicates", {
 				   "mean_hbf", "latAbs"))
 	expect_equal(selectScenario("yft_yba"), c("yft_fraction", "bet_fraction", "alb_fraction"))
 	expect_equal(selectScenario("lat_month"), c("latitude", "cosmonth", "sinmonth"))
-	expect_warning(out <- selectScenario("yft_nope"), "nope")
-	expect_equal(out, "yft_fraction")
+	expect_error(selectScenario("yft_nope"), "nope")
+	expect_equal(selectScenario("ybas"),
+				 c("yft_fraction", "bet_fraction", "alb_fraction", "skj_fraction"))
 })
 
 test_that("nSpeciesComponents() is the species count minus one, floored", {

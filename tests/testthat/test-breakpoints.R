@@ -161,7 +161,7 @@ test_that("aggregateClusterTimeSeries() aggregates CPUE/mean_len/mean_hbf correc
 		mean_len = c(100, 110, 120, 90, 95),
 		mean_hbf = c(8, 9, 10, 5, 6)
 	)
-	out <- aggregateClusterTimeSeries(df)
+	out <- aggregateClusterTimeSeries(df, verbose = FALSE)
 
 	expect_equal(nrow(out), 3)
 	expect_setequal(names(out), c("cluster", "date", "CPUE", "mean_len", "mean_hbf",
@@ -184,7 +184,7 @@ test_that("aggregateClusterTimeSeries() pools the dates of a month", {
 					 ymd = as.Date(c("2000-01-03", "2000-01-20", "2000-02-15", "2000-02-15")),
 					 yft_n = c(10, 30, 5, 5), E = c(10, 10, 10, 10),
 					 mean_len = c(100, 110, 120, 130), mean_hbf = c(10, 20, 30, 40))
-	out <- aggregateClusterTimeSeries(df)
+	out <- aggregateClusterTimeSeries(df, verbose = FALSE)
 	expect_equal(nrow(out), 2)
 	expect_equal(out$date, as.Date(c("2000-01-03", "2000-02-15")))   # earliest date of the month
 	expect_equal(out$CPUE, c(2, 0.5))
@@ -192,7 +192,7 @@ test_that("aggregateClusterTimeSeries() pools the dates of a month", {
 	expect_equal(out$n_len, c(2, 2))
 })
 
-test_that("aggregateClusterTimeSeries() leaves imputed length and HBF out unless asked", {
+test_that("aggregateClusterTimeSeries() leaves out excluded lengths and invalid HBF", {
 	df <- data.frame(
 		cluster     = 1,
 		ymd         = as.Date("2000-01-15"),
@@ -202,19 +202,18 @@ test_that("aggregateClusterTimeSeries() leaves imputed length and HBF out unless
 		mean_hbf    = c(10, 20, 90),
 		len_source  = c("operational", "operational", "imputed"),
 		hbf_outlier = c("valid", "valid", "imputed"))
-	out <- aggregateClusterTimeSeries(df)
-	expect_equal(out$mean_len, 110)
-	expect_equal(out$mean_hbf, 15)
-	expect_equal(out$n_len, 2)
-	expect_equal(out$CPUE, 10)   # CPUE uses every row
+	expect_message(out <- aggregateClusterTimeSeries(df), "operational 2, imputed 1")
+	expect_equal(out$mean_len, 140)                     # every length by default
+	expect_equal(out$mean_hbf, 15)                      # valid HBF only
+	expect_equal(out$CPUE, 10)                          # CPUE uses every row
+	expect_message(ex <- aggregateClusterTimeSeries(df, len_exclude = "imputed"), "Excluded: imputed 1")
+	expect_equal(ex$mean_len, 110)
+	expect_equal(ex$n_len, 2)
+	expect_equal(aggregateClusterTimeSeries(df, use_imputed = TRUE, verbose = FALSE)$n_hbf, 3)
 
-	all_rows <- aggregateClusterTimeSeries(df, use_imputed = TRUE)
-	expect_equal(all_rows$mean_len, mean(c(100, 120, 200)))
-	expect_equal(all_rows$n_hbf, 3)
-
-	## a month with only imputed values gets NA, not 0
-	df1 <- df[3, ]
-	expect_true(is.na(aggregateClusterTimeSeries(df1)$mean_len))
+	## a month with only excluded values gets NA, not 0
+	expect_true(is.na(aggregateClusterTimeSeries(df[3, ], len_exclude = "imputed", verbose = FALSE)$mean_len))
+	expect_error(aggregateClusterTimeSeries(df[names(df) != "len_source"], len_exclude = "imputed"), "len_source")
 })
 
 # ---- spatialMonthTable() and the PELT detector ---------------------------------
@@ -240,4 +239,17 @@ test_that("the PELT detector also finds a large abrupt step", {
 	expect_gte(nrow(out), 1)
 	best <- out[which.max(abs(out$delta)), ]
 	expect_lte(abs(as.numeric(best$start_date - s$dates[200])), 62)
+})
+
+test_that("a detector failure is reported, not returned as 'no change'", {
+	rows <- mkRows()
+	ts <- aggregateClusterTimeSeries(rows, verbose = FALSE)
+	bad <- list(penalty = "nonsense", nonexistent_argument = 1)
+	s <- ts[ts$cluster == 1, ]
+	expect_warning(out <- analyseBreakpoints(s$date, s$CPUE, "CPUE", s$mean_len, detector = "pelt",
+											 detector_args = bad), "failed on CPUE")
+	expect_equal(nrow(out), 0)
+	expect_warning(bp <- analyseClusterBreakpoints(ts, rows, detector = "pelt", detector_args = bad),
+				   "failed on 6 of 6 series")
+	expect_equal(nrow(attr(bp, "failed")), 6)
 })

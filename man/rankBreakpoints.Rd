@@ -17,6 +17,12 @@ Order: \code{unexplained}, \code{switch}, \code{ambiguous}, \code{composition}, 
 \code{transient}, \code{gradual}; changes flagged \code{common} (data or fleet-wide
 events) come after all of these. Ties by cluster, variable and date.
 }
+\examples{
+bp <- data.frame(cluster = 1:2, variable = "CPUE", label = c("gradual", "unexplained"),
+                 start_date = as.Date("2000-01-15"), common = FALSE)
+rankBreakpoints(bp)
+
+}
 \seealso{
 Other breakpoint analysis:
 \code{\link[=aggregateClusterTimeSeries]{aggregateClusterTimeSeries()}},

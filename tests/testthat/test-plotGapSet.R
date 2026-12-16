@@ -16,6 +16,14 @@ test_that("plotGapSet() reports one selected k per replicate, as selectK() does"
 	expect_equal(out$selected, vapply(gs, function(t) selectK(as.matrix(t)), integer(1)))
 })
 
+test_that("plotGapSet() gives the largest k when none meets the criterion, as selectK() does", {
+	tab <- data.frame(gap = c(0.1, 0.5, 1, 1.5), SE.sim = 0.01, row.names = 1:4)
+	grDevices::pdf(NULL)
+	on.exit(grDevices::dev.off())
+	expect_equal(plotGapSet(list(tab, tab))$selected, c(4, 4))
+	expect_equal(selectK(as.matrix(tab)), 4)
+})
+
 test_that("plotGapSet() writes a png when given a file", {
 	f <- tempfile(fileext = ".png")
 	plotGapSet(gapTables(), file = f)

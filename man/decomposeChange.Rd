@@ -33,6 +33,12 @@ otherwise) and \code{m} its value (CPUE, or mean). Then
 \code{within = (w_before + w_after) / 2 * (m_after - m_before)}. A group
 present in one window only counts entirely as composition.
 }
+\examples{
+before <- data.frame(flag = c("A", "A", "B"), mean_len = c(100, 110, 130))
+after  <- data.frame(flag = c("A", "B", "B"), mean_len = c(105, 130, 140))
+decomposeChange(before, after, "mean_len")
+
+}
 \seealso{
 Other breakpoint report:
 \code{\link[=breakpointData]{breakpointData()}},

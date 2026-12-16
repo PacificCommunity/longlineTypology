@@ -4,7 +4,14 @@
 \alias{breakpointData}
 \title{Rows of a clustering prepared for the breakpoint analysis}
 \usage{
-breakpointData(diagnostics, k, data = NULL, use_imputed = FALSE)
+breakpointData(
+  diagnostics,
+  k,
+  data = NULL,
+  use_imputed = FALSE,
+  len_exclude = NULL,
+  verbose = TRUE
+)
 }
 \arguments{
 \item{diagnostics}{The diagnostics list returned by \code{\link[=runClustering]{runClustering()}},
@@ -15,10 +22,19 @@ or the path to the \code{cluster_diagnostics.RDS} file it saved.}
 \item{data}{\code{NULL} (default) to reload the data from
 \code{diagnostics$data_path}, or the data given to \code{\link[=runClustering]{runClustering()}}.}
 
-\item{use_imputed}{Keep imputed lengths and HBF. Default \code{FALSE}.}
+\item{use_imputed}{Keep the HBF values with \code{hbf_outlier != "valid"}.
+Default \code{FALSE}.}
+
+\item{len_exclude}{Values of \code{len_source} whose lengths are not used, e.g.
+\code{"aggregated_allyear"}. \code{NULL} (default): those excluded from the
+clustering (\code{len_exclude} of \code{\link[=runClustering]{runClustering()}}). \code{character(0)} uses
+every length.}
+
+\item{verbose}{Print the length sources used. Default \code{TRUE}.}
 }
 \value{
 A data frame: the fit-year rows with \code{cluster}, \code{date} and \code{year}.
+Attribute \code{"len_sources"} describes the length sources used.
 }
 \description{
 Rebuilds the clustered data (\code{\link[=clusterData]{clusterData()}}), keeps the rows of the fit
@@ -27,11 +43,19 @@ years (\code{\link[=fitRows]{fitRows()}}), and adds the columns the breakpoint f
 (copy of \code{ymd}) and \code{year}.
 }
 \details{
-Imputed values are set to \code{NA} (unless \code{use_imputed = TRUE}): lengths with
-\code{len_source == "imputed"} and HBF with \code{hbf_outlier != "valid"}. These are
-the values \code{\link[=aggregateClusterTimeSeries]{aggregateClusterTimeSeries()}} leaves out of the series, so
+Values that are not used are set to \code{NA}: lengths whose \code{len_source} is in
+\code{len_exclude}, and HBF with \code{hbf_outlier != "valid"} (unless
+\code{use_imputed = TRUE}). These values are left out of the series, so
 every table computed from these rows describes the values behind the
 series. The rows themselves are kept: CPUE, flags and positions use them.
+}
+\examples{
+mock <- mockLonglineData()
+diag <- runClustering(mock, "sp_hbf_latabs", sample_no = 100, kmeans_set = 3,
+                      max_k = 6, B = 5, verbose = FALSE)
+k    <- names(diag$kmeans_full)[1]
+bd <- breakpointData(diag, k, mock, len_exclude = "aggregated_allyear")
+
 }
 \seealso{
 Other breakpoint report:

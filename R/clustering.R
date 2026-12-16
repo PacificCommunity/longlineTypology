@@ -10,11 +10,13 @@ NULL
 #' as PCA input. The scenario string is composed of tokens separated by `_`,
 #' where each token maps to one or more column names. For example, `"yba_hbf"`
 #' selects yellowfin, bigeye, and albacore fractions plus hooks between floats.
+#' An unknown token is an error.
 #'
 #' @details Available tokens:
 #' \describe{
 #'   \item{Species fractions}{`yft`, `bet`, `alb`, `skj`, `oth`,
-#'     `yba` (yft + bet + alb), `sp` (yft + bet + alb + oth)}
+#'     `yba` (yft + bet + alb), `ybas` (yft + bet + alb + skj),
+#'     `sp` (yft + bet + alb + oth)}
 #'   \item{Length}{`len` (mean), `lens` (sd), `lenAll` (mean + sd)}
 #'   \item{Gear}{`hbf` (mean hooks between floats), `hbfC` (categorised)}
 #'   \item{Location}{`lat`, `latabs`, `lat7.5`, `lon`, `bat`, `batC`}
@@ -43,7 +45,7 @@ selectScenario <- function(scenario) {
 		skj    = "skj_fraction",
 		oth    = "oth_fraction",
 		yba    = c("yft_fraction", "bet_fraction", "alb_fraction"),
-		ybas    = c("yft_fraction", "bet_fraction", "alb_fraction", "skj_fraction"),
+		ybas   = c("yft_fraction", "bet_fraction", "alb_fraction", "skj_fraction"),
 		sp     = c("yft_fraction", "bet_fraction", "alb_fraction", "oth_fraction"),
 		len    = "mean_len",
 		lens   = "sd_len",
@@ -66,9 +68,10 @@ selectScenario <- function(scenario) {
 	components <- unlist(strsplit(scenario, "_"))
 	unknown <- setdiff(components, names(token_map))
 	if (length(unknown) > 0)
-		warning("Unknown scenario components: ", paste(unknown, collapse = ", "))
+		stop("Unknown scenario token(s): ", paste(unknown, collapse = ", "),
+			 ". Available: ", paste(names(token_map), collapse = ", "))
 
-	unique(unlist(token_map[intersect(components, names(token_map))]))
+	unique(unlist(token_map[components], use.names = FALSE))
 }
 
 
@@ -687,6 +690,11 @@ nSpeciesComponents <- function(scenario, min_components = 2) {
 #'
 #' @return `df` with `total_n` and the scenario's `*_fraction` columns
 #'   recomputed.
+#'
+#' @examples
+#' df <- data.frame(yft_n = 2, bet_n = 1, alb_n = 1, skj_n = 4, oth_n = 2)
+#' recalcSpeciesFractions(df, "yft_bet")
+#' recalcSpeciesFractions(df, "sp")   # skipjack counted with the others
 #'
 #' @family clustering utilities
 #' @export

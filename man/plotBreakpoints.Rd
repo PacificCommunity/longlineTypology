@@ -20,6 +20,12 @@ A ggplot object.
 \description{
 Plot one series with the changes found by analyseBreakpoints()
 }
+\examples{
+dates <- seq(as.Date("2000-01-15"), by = "month", length.out = 120)
+bp <- data.frame(start_date = dates[60], end_date = dates[66], label = "gradual")
+plotBreakpoints(dates, rnorm(120) + (1:120 > 60), bp, y_lab = "CPUE")
+
+}
 \seealso{
 Other breakpoint analysis:
 \code{\link[=aggregateClusterTimeSeries]{aggregateClusterTimeSeries()}},

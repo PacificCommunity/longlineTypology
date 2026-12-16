@@ -31,6 +31,12 @@ pass as common (always, at K = 2). Unmirrored "composition" changes can
 be common: the same membership change in most clusters at once is a
 fleet-wide or data event, not a clustering problem.
 }
+\examples{
+bp <- data.frame(cluster = 1:3, variable = "CPUE", label = "unexplained",
+                 start_date = as.Date(c("2000-01-15", "2000-03-15", "2010-01-15")))
+flagCommonBreaks(bp, n_clusters = 3, min_share = 0.6)
+
+}
 \seealso{
 Other breakpoint analysis:
 \code{\link[=aggregateClusterTimeSeries]{aggregateClusterTimeSeries()}},
