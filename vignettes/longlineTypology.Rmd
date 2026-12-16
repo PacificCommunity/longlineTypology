@@ -1,0 +1,247 @@
+---
+title: "Getting started"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started}
+  %\VignetteEncoding{UTF-8}
+  %\VignetteEngine{knitr::rmarkdown}
+---
+
+```{r knit_options, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 4)
+has_envcpt <- requireNamespace("EnvCpt", quietly = TRUE)
+```
+
+longlineTypology groups longline records into clusters of similar fishing
+strategy. This vignette goes from a data file to the clusters, their description
+and the two PDF reports. What happens inside the clustering is explained in
+`vignette("clusters")`.
+
+# The data
+
+```{r data}
+library(longlineTypology)
+
+mock <- mockLonglineData()
+data_file <- file.path(tempdir(), "mock.RDS")
+saveRDS(mock, data_file)
+str(mock[, c("flag", "ymd", "latitude", "longitude", "E", "yft_n", "yft_w", "bet_n",
+			 "alb_n", "skj_n", "oth_n", "mean_hbf", "hbf_outlier", "mean_len",
+			 "len_source", "latAbs")])
+```
+
+`mockLonglineData()` simulates data in the format of the `seafisheries` package,
+from four known fishing strategies (column `mock_strategy`). They are more
+distinct than real ones: use them to learn the package, not to judge the method.
+
+# Clustering
+
+A scenario is a string of tokens joined with `_`, each standing for one or more
+variables. `sp_hbf_latabs` uses the fractions of yellowfin, bigeye, albacore and
+other species, the hooks between floats (HBF) and the absolute latitude.
+
+```{r scenario}
+selectScenario("sp_hbf_latabs")
+```
+
+All the tokens are listed in `?selectScenario`. To use other variables, see
+[Adding your own variables](#adding-your-own-variables).
+
+The settings below are sized for the mock data. For real data, start from the
+defaults of `runClustering()`.
+
+```{r clustering}
+diag <- runClustering(data_file, scenario = "sp_hbf_latabs",
+					  outdir = file.path(tempdir(), "outputs"),
+					  sample_no = 500, max_k = 10, verbose = FALSE)
+```
+
+Give the **path** of the data file rather than the data: it is saved in the
+diagnostics, and the reports use it to reload the data.
+
+# Choosing the number of clusters
+
+Each replicate selects a number of clusters K with the gap statistic. Every K
+selected at least once is kept in the results:
+
+```{r gap, fig.height = 3.5}
+diag$freq_df
+plotGapSet(diag$gap_stat)
+```
+
+Replicate support is one criterion. The stability of the clusters (`"jaccard"`,
+`"centroids"`) and their separation (`"silhouette"`) are in the cluster report.
+
+# Describing the clusters
+
+```{r labels}
+dat <- clusterData(diag)
+cl  <- clusterLabels(diag, k = 4)
+knitr::kable(clusterTable(dat, cl)[, c("cluster", "rows", "yft_pct", "bet_pct", "alb_pct",
+									   "skj_pct", "oth_pct", "hbf_median", "lat_median")],
+			 digits = 1)
+```
+
+Here cluster 1 is dominated by yellowfin with few hooks between floats, and
+cluster 4 by albacore. Clusters are numbered by decreasing catch in weight of
+the focal species (see [Focal species](#focal-species)).
+
+```{r variables, fig.height = 3.5}
+p <- plotClusterVar(dat, diag$pca_select, cl)
+p$by_variable
+plotDominance(dat, cl)
+```
+
+As the strategies behind the mock data are known, the clusters can be checked
+against them:
+
+```{r check}
+table(cluster = cl, strategy = dat$mock_strategy)
+```
+
+# Cluster report
+
+```{r cluster_report, eval = FALSE}
+clusterReport(diag, k = 4, output_file = "cluster_report.pdf")
+```
+
+The report has all the diagnostics of the clustering. `sections` selects some of
+them (see `?clusterReport`). It needs a LaTeX installation, e.g.
+`tinytex::install_tinytex()`.
+
+# Breakpoints
+
+A cluster should be coherent through time. The breakpoint analysis looks for
+lasting changes in the monthly CPUE, mean length and mean HBF of each cluster,
+and labels them by speed and by change of fleet.
+
+The mock data can include planted changes, one for each label. The clustering
+below keeps 3 components instead of 4: on these simulated data the fourth is
+mostly noise and leads the gap statistic to larger K (see `vignette("clusters")`).
+
+```{r events}
+knitr::kable(mockEvents()[, c("type", "strategy", "variable", "start", "label")])
+```
+
+```{r breakpoints, eval = has_envcpt, fig.height = 5}
+mock_bp <- mockLonglineData(breakpoints = TRUE)
+diag_bp <- runClustering(mock_bp, "sp_hbf_latabs", n_pc = 3, sample_no = 1000, kmeans_set = 5,
+						 max_k = 8, B = 10, verbose = FALSE)
+bp_data <- breakpointData(diag_bp, k = 4, data = mock_bp)
+series  <- aggregateClusterTimeSeries(bp_data, verbose = FALSE)
+changes <- analyseClusterBreakpoints(series, bp_data)
+plotClusterBreakpoints(series, changes)
+```
+
+```{r breakpoint_table, eval = has_envcpt}
+knitr::kable(changes[, c("cluster", "variable", "start_date", "d_hat", "label", "common")])
+```
+
+Some changes are not planted ones: they are false alarms on autocorrelated
+series. A breakpoint is a reason to look at a cluster, not a proof that it is
+wrong. `breakpointReport()` gives the plots and tables behind each change:
+
+```{r breakpoint_report, eval = FALSE}
+breakpointReport(diag_bp, k = 4, data = mock_bp, output_file = "breakpoint_report.pdf")
+```
+
+# Adding your own variables
+
+Any numeric column of the data can be used, without changing the package.
+`tokens` gives a name to one or more columns, and that name is then used in the
+scenario like the others.
+
+**A new variable**, here a soak time joined to the data beforehand:
+
+```{r token_new}
+mock$soak_time <- rnorm(nrow(mock), mean = ifelse(mock$latAbs > 20, 9, 6))
+
+diag_soak <- runClustering(mock, "sp_hbf_soak", tokens = list(soak = "soak_time"),
+						   sample_no = 500, max_k = 10, verbose = FALSE)
+diag_soak$pca_select
+```
+
+**Several columns under one name**:
+
+```{r token_group}
+selectScenario("sp_env", tokens = list(env = c("sst", "chl", "mld")))
+```
+
+**Another species**. A column `<species>_fraction` is computed from `<species>_n`,
+with fractions summing to 1 over the species of the scenario:
+
+```{r token_species}
+mock$swo_n <- rpois(nrow(mock), 5)
+sp4 <- prepareClusterData(mock, "yba_swo", tokens = list(swo = "swo_fraction"))
+round(head(sp4[, selectScenario("yba_swo", list(swo = "swo_fraction"))], 3), 2)
+```
+
+If the species is also counted in `oth_n`, remove it from there before using both.
+
+**A category**, coded as one 0/1 (or `TRUE`/`FALSE`) column per category:
+
+```{r token_category}
+mock$night <- sample(c(TRUE, FALSE), nrow(mock), replace = TRUE)
+str(prepareClusterData(mock, "sp_night", tokens = list(night = "night"))$night)
+```
+
+A text column is refused, as kmeans needs distances between numbers. After
+scaling, a 0/1 variable weighs as much as any other and can split every
+cluster in two.
+
+Things to know:
+
+- Rows without a value for an added variable are left out; their number is
+  printed.
+- The default number of components (`n_pc = 4`) does not grow with the number of
+  variables. The share of the variance kept is printed: increase `n_pc` if it is
+  low, or if the new variable only appears in the components left out
+  (`diag$pca_res$rotation`).
+- The tokens are saved in the diagnostics: the reports need nothing more.
+
+# Focal species
+
+`species` is the species of interest, yellowfin (`"yft"`) by default. It does not
+change the variables of the clustering, which are those of the scenario. It sets
+the order of the clusters (its catch in weight), the CPUE (its catch in number
+over the effort) and the weights of the mean length maps:
+
+```{r species}
+diag_alb <- runClustering(mock, "sp_hbf_latabs", species = "alb", sample_no = 500,
+						  max_k = 10, verbose = FALSE)
+diag_alb$cluster_reorder[["4"]]
+```
+
+Two things cannot be checked by the package, and a warning recalls them:
+
+- `mean_len` must be the length of the focal species;
+- the breakpoint analysis compares the speed of a change with the age of the
+  fish, so it needs the growth parameters of that species.
+
+`growthParams()` has the parameters known to the package:
+
+```{r growth_table}
+knitr::kable(growthParams())
+```
+
+For another species, or to use other values, give them once when clustering, or
+later to the report:
+
+```{r growth, eval = FALSE}
+runClustering(data_file, "sp_hbf_latabs", species = "bet",
+			  growth = c(Linf = ..., K = ..., t0 = ...))   # cm, per year, years
+```
+
+# Origin of the lengths
+
+`len_source` gives the origin of each length. By default every length that is not
+missing is used, and the sources are printed. `len_exclude` leaves some out, for
+instance lengths borrowed from other years, which can hide a change:
+
+```{r len_exclude}
+series <- aggregateClusterTimeSeries(transform(dat, cluster = cl),
+									 len_exclude = "aggregated_allyear")
+```
+
+The same argument exists in `runClustering()`, where it only acts on scenarios
+that use length, and in both reports.

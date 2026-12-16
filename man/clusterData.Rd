@@ -16,7 +16,8 @@ the already prepared data. \code{NULL} (default) reads the file at
 clustering.}
 }
 \value{
-The prepared data frame. Stops if its number of rows differs from
+The prepared data frame, with the focal species of the clustering in
+attribute \code{"species"}. Stops if its number of rows differs from
 the clustering's.
 }
 \description{

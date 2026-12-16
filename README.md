@@ -39,19 +39,38 @@ One row per set, or per vessel, month and cell, with these columns:
 | Column | Content | Needed for |
 |--------|---------|------------|
 | `ymd` | date (`Date`) | everything |
-| `yft_n`, `bet_n`, `alb_n`, `skj_n`, `oth_n` | catch in number | species tokens of the scenario |
-| `yft_w` | yellowfin catch in weight | order of the clusters (default) |
+| `yft_n`, `bet_n`, `alb_n`, `skj_n`, `oth_n` | catch in number, any species as `<species>_n` | species tokens of the scenario, CPUE of the focal species |
+| `yft_w` | catch in weight of the focal species, `<species>_w` | order of the clusters (default) |
 | `E` | effort | reports, CPUE |
 | `latitude`, `longitude` | position (longitude 0 to 360) | reports, `lat`, `lon` |
 | `latAbs` | absolute latitude | `latabs` |
 | `mean_hbf`, `hbf_outlier` | hooks between floats; `"valid"` marks the values used | reports, `hbf` |
-| `mean_len`, `len_source` | mean length (cm) and its origin | reports, `len` |
+| `mean_len`, `len_source` | mean length (cm) of the focal species, and its origin | reports, `len` |
 | `flag` | flag of the vessel | reports |
 
 `mockLonglineData()` gives an example. Missing lengths are always left out. Every
 other length is used, and the origins are printed; leave some out with
 `len_exclude`, e.g. `len_exclude = "aggregated_allyear"`, in `runClustering()`,
 `clusterReport()` or `breakpointReport()`.
+
+## Focal species
+
+`runClustering(species = "yft")` sets the species used for the order of the
+clusters, the CPUE and the weights of the mean length maps. `mean_len` must be
+the length of this species. The breakpoint analysis also needs its growth
+parameters: `growthParams()` lists those of the package, otherwise give them with
+`growth = c(Linf = , K = , t0 = )`.
+
+## Your own variables
+
+A scenario is made of tokens (`?selectScenario`). `tokens` adds new ones for any
+numeric column of the data:
+
+``` r
+runClustering("data.RDS", "sp_hbf_soak", tokens = list(soak = "soak_time"))
+```
+
+See `vignette("longlineTypology")` for other examples.
 
 ## Mock data
 
@@ -80,7 +99,7 @@ breakpoint analysis (`mockEvents()` lists them, see also `?mockLonglineData`):
 | CPUE drop to 35 % in one month | tropical shallow | 2010 | `unexplained` |
 | three temperate flags switch to the albacore strategy | temperate mixed to subtropical albacore | 2014 | `switch` |
 
-Cluster numbers follow the clustering (ordered by yellowfin catch), not the
+Cluster numbers follow the clustering (ordered by the catch of the focal species), not the
 order of the strategies. The analysis also finds a few changes that were not
 planted: false alarms of the method on autocorrelated series. The strategies are
 more distinct than real ones: the mock data show how to use the package, not how

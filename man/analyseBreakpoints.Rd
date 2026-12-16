@@ -19,9 +19,8 @@ analyseBreakpoints(
   spatial_table = NULL,
   spatial_window = 12,
   spatial_alpha = 0.05,
-  Linf = 150.3,
-  K = 0.442,
-  t0 = -0.244
+  species = "yft",
+  growth = growthParams(species)
 )
 }
 \arguments{
@@ -56,8 +55,12 @@ skip the composition / relocation test.}
 \item{spatial_window, spatial_alpha}{Window (months) and significance level
 of that test.}
 
-\item{Linf, K, t0}{Growth parameters for \code{\link[=vbAgeMonths]{vbAgeMonths()}} (default:
-yellowfin, Farley et al. 2020).}
+\item{species}{Focal species, the one of \code{x} and \code{mean_len}. Default
+\code{"yft"}.}
+
+\item{growth}{Growth parameters of the species, \code{c(Linf = , K = , t0 = )}.
+Default: those of \code{\link[=growthParams]{growthParams()}}. Not used when \code{abrupt_months} is
+given.}
 }
 \value{
 Data frame, one row per significant change (0 rows if none).

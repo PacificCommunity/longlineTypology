@@ -20,9 +20,12 @@ runClustering(
   nstart = 10,
   B = 25,
   ncores = 1,
-  order_by = "yft_w",
+  order_by = "w",
   seed = 123,
-  verbose = TRUE
+  verbose = TRUE,
+  species = "yft",
+  growth = NULL,
+  tokens = NULL
 )
 }
 \arguments{
@@ -67,7 +70,8 @@ missing. Saved in the diagnostics, and applied by default by
 
 \item{ncores}{Cores of the gap statistic (Unix only).}
 
-\item{order_by}{Criterion of \code{\link[=orderClusters]{orderClusters()}}, or \code{NULL} to keep the
+\item{order_by}{Criterion of \code{\link[=orderClusters]{orderClusters()}} for the focal species (\code{"w"},
+catch in weight, by default, or \code{"frac"}), or \code{NULL} to keep the
 kmeans labels. The ordering is computed on all rows (not only the fit
 years) and saved as \code{cluster_reorder}: one \verb{data.frame(old, new, <order_by>)}
 per K, the last column holding the value used to rank each cluster, and
@@ -75,7 +79,23 @@ the criterion as \code{cluster_order_by}. Read it with \code{\link[=clusterLabel
 
 \item{seed}{Seed of the run (the caller's RNG state is restored).}
 
-\item{verbose}{Print progress messages, including the length sources used.}
+\item{verbose}{Print progress messages, including the length sources used, and
+warn about what the data must be for the focal species.}
+
+\item{species}{Focal species, a code such as \code{"yft"} (default): its catch in
+number \verb{<species>_n} gives the CPUE and the weights of the mean length
+maps, and its catch in weight \verb{<species>_w} the order of the clusters. It
+is saved and used by the reports. \code{mean_len} must be the length of this
+species. The variables of the clustering are set by \code{scenario}, not by
+\code{species}.}
+
+\item{growth}{Growth parameters of the focal species, used by the breakpoint
+analysis only: \code{c(Linf = , K = , t0 = )}. \code{NULL} (default) uses
+\code{\link[=growthParams]{growthParams()}} when it has the species.}
+
+\item{tokens}{Additional scenario tokens for other columns of the data, as
+in \code{\link[=selectScenario]{selectScenario()}}, e.g. \code{list(soak = "soak_time")}. Saved in the
+diagnostics.}
 }
 \value{
 The diagnostics list (invisibly when \code{outdir} is given). Besides

@@ -76,7 +76,7 @@ pl$profile
 
 ```{r, results = "asis"}
 ## Values of T_c (and of the mean length that sets it) at which the class changes
-vbL <- function(a) with(ins$settings, Linf * (1 - exp(-K * (a / 12 - t0))))
+vbL <- function(a) with(ins$settings$growth, Linf * (1 - exp(-K * (a / 12 - t0))))
 lenTxt <- function(fmt, a) if (ins$hbf_fixed) "" else sprintf(fmt, vbL(a))
 say(if (ins$hbf_fixed) sprintf("T~c~ is fixed at %g months for HBF. ", ch$T_c) else
 		sprintf("T~c~ = %.1f months is the age at the median mean length near the change (%.1f cm). ",

@@ -169,6 +169,12 @@ test_that("summaryClusters() summarises catch, CPUE and dates per cluster", {
 	expect_equal(c2$yft_frac, 50 / 70 * 100)
 	expect_false(any(c("len_min", "HBF_min", "lat_min") %in%
 					 	names(summaryClusters(df[, 1:6]))))
+
+	b <- summaryClusters(df, species = "bet", total_species = c("yft", "bet"))
+	expect_equal(b$bet_n, c(5, 10))
+	expect_equal(b$bet_frac, c(50, 100 * 10 / 60))
+	expect_false("yft_n" %in% names(b))
+	expect_error(summaryClusters(df, species = "swo"), "swo_n")
 })
 
 test_that("orderClusters() ranks clusters by yellowfin weight or fraction", {
@@ -180,6 +186,10 @@ test_that("orderClusters() ranks clusters by yellowfin weight or fraction", {
 	expect_equal(as.integer(as.character(by_w$cluster)), c(3, 3, 2, 1))
 	expect_s3_class(by_w$cluster, "factor")
 	expect_equal(attr(orderClusters(df, by = "yft_frac"), "old_ids"), c(2, 1, 3))
+	expect_equal(attr(orderClusters(df, by = "frac"), "old_ids"), c(2, 1, 3))
+	df$alb_w <- c(5, 5, 0, 1)
+	expect_equal(attr(orderClusters(df, species = "alb"), "old_ids"), c(1, 3, 2))
+	expect_error(orderClusters(df, by = "yft_w", species = "alb"), "alb")
 	expect_error(orderClusters(df[, c("cluster", "yft_n")]), "yft_w")
 })
 

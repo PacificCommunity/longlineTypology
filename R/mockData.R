@@ -92,6 +92,8 @@ mockEvents <- function() {
 #' yellowfin catch), not the strategy order; column `mock_strategy` gives the
 #' strategy behind each row.
 #'
+#' `mean_len` is the mean length of yellowfin.
+#'
 #' About 2 % of the rows have no valid HBF (`mean_hbf` is `NA` and
 #' `hbf_outlier` gives the reason). `len_source` gives the origin of each
 #' length: `"operational_real"`, `"operational_proxy"`, `"aggregated_year"`,
@@ -191,7 +193,8 @@ mockLonglineData <- function(breakpoints = FALSE, n_per_month = if (breakpoints)
 				dt <- (g$t - s0) / 12
 				p  <- ifelse(after, e$size * exp(-1.2 * pmax(dt, 0)), 0)
 				yc_share[on] <- p[on]
-				yc_len[on]   <- 150.3 * (1 - exp(-0.442 * (1.5 + pmax(dt[on], 0) + 0.244)))
+				gr <- growthParams("yft")
+				yc_len[on]   <- gr$Linf * (1 - exp(-gr$K * (1.5 + pmax(dt[on], 0) - gr$t0)))
 				lrate_row[on] <- lrate_row[on] + log1p(p[on])
 			})
 	}

@@ -4,15 +4,18 @@
 \alias{decomposeChange}
 \title{Split a change between groups: composition and within-group parts}
 \usage{
-decomposeChange(before, after, variable, group = "flag")
+decomposeChange(before, after, variable, group = "flag", species = NULL)
 }
 \arguments{
 \item{before, after}{Data frames of rows, with the variable and the group
-column (and \code{yft_n} and \code{E} for CPUE).}
+column (and \verb{<species>_n} and \code{E} for CPUE).}
 
 \item{variable}{\code{"CPUE"}, \code{"mean_len"} or \code{"mean_hbf"}.}
 
 \item{group}{Grouping column. Default \code{"flag"}.}
+
+\item{species}{Focal species, for CPUE. \code{NULL} (default): the species
+attached to \code{before}, otherwise \code{"yft"}.}
 }
 \value{
 A list: \code{table} (one row per group: rows, shares and values

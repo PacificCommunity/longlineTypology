@@ -30,10 +30,12 @@ utils::globalVariables(c("label", "end_plot", "start_date"))
 #'   `"aggregated_allyear"`. `NULL` (default): those excluded from the
 #'   clustering (`len_exclude` of [runClustering()]). `character(0)` uses
 #'   every length.
-#' @param verbose Print the length sources used. Default `TRUE`.
+#' @param verbose Print the length sources used, and warn about what the data
+#'   must be for the focal species. Default `TRUE`.
 #'
 #' @return A data frame: the fit-year rows with `cluster`, `date` and `year`.
-#'   Attribute `"len_sources"` describes the length sources used.
+#'   Attribute `"len_sources"` describes the length sources used, and
+#'   `"species"` is the focal species of the clustering.
 #'
 #' @examples
 #' mock <- mockLonglineData()
@@ -54,21 +56,26 @@ breakpointData <- function(diagnostics, k, data = NULL, use_imputed = FALSE, len
 	data$year <- as.integer(format(data$ymd, "%Y"))
 	len_exclude <- .checkLenExclude(data, .reportLenExclude(diagnostics, len_exclude))
 	len_sources <- .lenSourceText(data, len_exclude)
-	if (verbose) message(len_sources)
+	species <- .diagSpecies(diagnostics)
+	if (verbose) {
+		message(len_sources)
+		warning(.speciesText(species, diagnostics$growth), call. = FALSE)
+	}
 	if (length(len_exclude)) data$mean_len[data$len_source %in% len_exclude] <- NA
 	if (!use_imputed && "hbf_outlier" %in% names(data))
 		data$mean_hbf[!data$hbf_outlier %in% "valid"] <- NA
 	rownames(data) <- NULL
 	attr(data, "len_sources") <- len_sources
+	attr(data, "species") <- species
 	data
 }
 
 
 ## Value of a variable over a set of rows, computed as in the series:
-## CPUE = sum(yft_n) / sum(E); mean_len and mean_hbf = mean over rows.
-.bpValue <- function(d, v) {
+## CPUE = sum(<species>_n) / sum(E); mean_len and mean_hbf = mean over rows.
+.bpValue <- function(d, v, species) {
 	if (!nrow(d)) return(NA_real_)
-	if (v == "CPUE") sum(d$yft_n, na.rm = TRUE) / sum(d$E, na.rm = TRUE) else mean(d[[v]], na.rm = TRUE)
+	if (v == "CPUE") sum(d[[.catchCol(d, species)]], na.rm = TRUE) / sum(d$E, na.rm = TRUE) else mean(d[[v]], na.rm = TRUE)
 }
 
 
@@ -143,9 +150,11 @@ breakpointWindows <- function(data, ins, cluster = ins$cluster) {
 #' present in one window only counts entirely as composition.
 #'
 #' @param before,after Data frames of rows, with the variable and the group
-#'   column (and `yft_n` and `E` for CPUE).
+#'   column (and `<species>_n` and `E` for CPUE).
 #' @param variable `"CPUE"`, `"mean_len"` or `"mean_hbf"`.
 #' @param group Grouping column. Default `"flag"`.
+#' @param species Focal species, for CPUE. `NULL` (default): the species
+#'   attached to `before`, otherwise `"yft"`.
 #'
 #' @return A list: `table` (one row per group: rows, shares and values
 #'   before and after, composition and within parts, sorted by the size of
@@ -158,14 +167,15 @@ breakpointWindows <- function(data, ins, cluster = ins$cluster) {
 #'
 #' @family breakpoint report
 #' @export
-decomposeChange <- function(before, after, variable, group = "flag") {
+decomposeChange <- function(before, after, variable, group = "flag", species = NULL) {
+	species <- .speciesOf(species, before)
 	groups <- sort(unique(c(as.character(before[[group]]), as.character(after[[group]]))))
 	groups <- groups[!is.na(groups)]
 	st <- function(d) {
 		g <- factor(as.character(d[[group]]), levels = groups)
 		if (variable == "CPUE") {
 			wt <- tapply(d$E, g, sum, na.rm = TRUE)
-			m  <- tapply(d$yft_n, g, sum, na.rm = TRUE) / wt
+			m  <- tapply(d[[.catchCol(d, species)]], g, sum, na.rm = TRUE) / wt
 		} else {
 			ok <- !is.na(d[[variable]])
 			m  <- tapply(d[[variable]][ok], g[ok], mean)
@@ -188,7 +198,7 @@ decomposeChange <- function(before, after, variable, group = "flag") {
 	tab <- tab[order(-(abs(tab$composition) + abs(tab$within))), , drop = FALSE]
 	rownames(tab) <- NULL
 	names(tab)[1] <- group
-	list(table = tab, total = .bpValue(after, variable) - .bpValue(before, variable),
+	list(table = tab, total = .bpValue(after, variable, species) - .bpValue(before, variable, species),
 		 composition = sum(comp), within = sum(within))
 }
 
@@ -221,7 +231,7 @@ changeAcrossClusters <- function(data, ins) {
 	cls <- sort(unique(data$cluster))
 	do.call(rbind, lapply(c(as.list(cls), list(NULL)), function(cl) {
 		w <- breakpointWindows(data, ins, cluster = cl)
-		vb <- .bpValue(w$before, v); va <- .bpValue(w$after, v)
+		vb <- .bpValue(w$before, v, ins$settings$species); va <- .bpValue(w$after, v, ins$settings$species)
 		data.frame(cluster = if (is.null(cl)) "all" else as.character(cl),
 				   rows_before = nrow(w$before), rows_after = nrow(w$after),
 				   before = vb, after = va, change = va - vb, rel_change = (va - vb) / abs(vb))
@@ -305,6 +315,9 @@ plotClusterBreakpoints <- function(ts, bp, variables = c("CPUE", "mean_len", "me
 #' @param output_file Path of the PDF.
 #' @param title Title of the report.
 #' @param quiet Passed to [rmarkdown::render()].
+#' @param growth Growth parameters of the focal species, `c(Linf = , K = , t0 =
+#'   )`. `NULL` (default): those saved by [runClustering()], otherwise those
+#'   of [growthParams()].
 #' @param ... Settings of the analysis, passed to [breakpointContext()]
 #'   (e.g. `window`, `alpha`, `spatial_window`).
 #'
@@ -322,7 +335,7 @@ breakpointReport <- function(diagnostics, k, data = NULL,
 							 cards = c("switch", "unexplained", "ambiguous"), include_common = FALSE,
 							 manual = NULL, detail = FALSE, top_n = 8,
 							 output_file = "breakpoint_report.pdf",
-							 title = "Breakpoint report", quiet = TRUE, len_exclude = NULL, ...) {
+							 title = "Breakpoint report", quiet = TRUE, len_exclude = NULL, growth = NULL, ...) {
 	diagnostics <- .asDiagnostics(diagnostics)
 	k <- as.character(k)
 	if (length(k) != 1 || !k %in% names(diagnostics$kmeans_full))
@@ -332,10 +345,15 @@ breakpointReport <- function(diagnostics, k, data = NULL,
 		if (!all(c("cluster", "variable", "at") %in% names(m)))
 			stop("Each element of `manual` needs cluster, variable and at.")
 
-	bp_data <- breakpointData(diagnostics, k, data, len_exclude = len_exclude)
+	growth  <- .diagGrowth(diagnostics, growth)
+	species <- .diagSpecies(diagnostics)
+	bp_data <- breakpointData(diagnostics, k, data, len_exclude = len_exclude, verbose = FALSE)
 	len_sources <- attr(bp_data, "len_sources")
+	message(len_sources)
+	species_text <- .speciesText(species, growth)
+	warning(species_text, call. = FALSE)
 	ts  <- aggregateClusterTimeSeries(bp_data, verbose = FALSE)
-	ctx <- breakpointContext(ts, bp_data, ...)
+	ctx <- breakpointContext(ts, bp_data, species = species, growth = growth, ...)
 	failed <- attr(ctx$bp, "failed")
 	bp  <- ctx$bp
 	bp  <- bp[order(bp$cluster, match(bp$variable, c("CPUE", "mean_len", "mean_hbf")), bp$start_date), ,
@@ -347,7 +365,8 @@ breakpointReport <- function(diagnostics, k, data = NULL,
 	.renderReport("breakpoint_report.Rmd", output_file, title, quiet, list(
 		diagnostics = diagnostics, k = k, bp_data = bp_data, ts = ts, ctx = ctx, bp = bp,
 		card_rows = which(sel), cards = cards, include_common = include_common,
-		manual = manual, detail = detail, top_n = top_n, len_sources = len_sources, failed = failed))
+		manual = manual, detail = detail, top_n = top_n, len_sources = len_sources, failed = failed,
+		species = species, species_text = species_text))
 }
 
 

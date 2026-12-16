@@ -69,8 +69,8 @@ test_that("breakpointData() keeps the fit years, orders the clusters and drops e
 	expect_setequal(unique(bd$cluster), seq_len(as.integer(k)))
 	ay <- bd$len_source %in% "aggregated_allyear"
 	expect_false(anyNA(bd$mean_len[ay]))                 # every length used by default
-	expect_message(ex <- breakpointData(d, k, len_exclude = "aggregated_allyear"),
-				   "Excluded: aggregated_allyear")
+	expect_warning(expect_message(ex <- breakpointData(d, k, len_exclude = "aggregated_allyear"),
+								  "Excluded: aggregated_allyear"), "Focal species: yft")
 	expect_true(all(is.na(ex$mean_len[ay])))
 	expect_identical(ex$mean_len[!ay], bd$mean_len[!ay])
 	expect_match(attr(ex, "len_sources"), "operational_real")
@@ -84,8 +84,8 @@ test_that("breakpointReport() renders, with detailed and manual sections", {
 	skip_if(!rmarkdown::pandoc_available() || Sys.which("pdflatex") == "", "no pandoc / LaTeX")
 	d   <- mock_bp_run()
 	out <- tempfile(fileext = ".pdf")
-	expect_message(breakpointReport(d, k = 4, output_file = out, detail = TRUE,
+	expect_warning(expect_message(breakpointReport(d, k = 4, output_file = out, detail = TRUE,
 					 manual = list(list(cluster = 1, variable = "CPUE", at = "2003-06-15"))),
-				   "Length data used")
+				   "Length data used"), "Focal species: yft")
 	expect_true(file.exists(out))
 })

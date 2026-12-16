@@ -4,13 +4,15 @@
 \alias{recalcSpeciesFractions}
 \title{Recompute species fractions scoped to the species used in a scenario}
 \usage{
-recalcSpeciesFractions(df, scenario)
+recalcSpeciesFractions(df, scenario, tokens = NULL)
 }
 \arguments{
-\item{df}{A dataframe with \verb{*_n} count columns for each species
-(\code{yft_n}, \code{bet_n}, \code{alb_n}, \code{skj_n}, \code{oth_n}).}
+\item{df}{A dataframe with the count column \verb{<species>_n} of each species of
+the scenario (and \code{skj_n} for \code{sp}).}
 
 \item{scenario}{Character string, as passed to \code{\link[=selectScenario]{selectScenario()}}.}
+
+\item{tokens}{Additional tokens, as in \code{\link[=selectScenario]{selectScenario()}}.}
 }
 \value{
 \code{df} with \code{total_n} and the scenario's \verb{*_fraction} columns
@@ -26,11 +28,17 @@ When \code{scenario} contains the \code{sp} token (and skj is not selected
 explicitly), skipjack catch is counted as "other":
 \code{oth_fraction = (oth_n + skj_n) / total_n} and \code{total_n} includes \code{skj_n}.
 The \code{oth_n}, \code{skj_n} and \code{skj_fraction} columns are not modified.
+
+Any species of the data can be used with \code{tokens}. A species that is also
+counted in \code{oth_n} must be removed from it first, otherwise its catch counts
+twice in scenarios that use both.
 }
 \examples{
 df <- data.frame(yft_n = 2, bet_n = 1, alb_n = 1, skj_n = 4, oth_n = 2)
 recalcSpeciesFractions(df, "yft_bet")
 recalcSpeciesFractions(df, "sp")   # skipjack counted with the others
+df$swo_n <- 2
+recalcSpeciesFractions(df, "yba_swo", tokens = list(swo = "swo_fraction"))
 
 }
 \seealso{

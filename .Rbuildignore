@@ -2,3 +2,10 @@
 ^\.Rproj\.user$
 ^LICENSE\.md$
 ^\.github$
+^dev$
+^precommit_check\.R$
+^[^/]*\.diff$
+^[^/]*\.pdf$
+^[^/]*\.RDS$
+^mock[^/]*_outputs$
+^outputs$

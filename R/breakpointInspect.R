@@ -37,8 +37,10 @@ utils::globalVariables(c("date", "what", "value", "fit", "d", "stat", "in_ci", "
 #'   the same settings; recomputed if `NULL`. It must contain `cand_date`.
 #' @param variables,group,hbf_abrupt_months,common_tol_months,common_min_share,mirror_min,spatial_window
 #'   As in [analyseClusterBreakpoints()].
-#' @param detector,detector_args,deseason,window,alpha,transient_tau_frac,spatial_alpha,Linf,K,t0
+#' @param detector,detector_args,deseason,window,alpha,transient_tau_frac,spatial_alpha
 #'   As in [analyseBreakpoints()].
+#' @param species,growth Focal species and its growth parameters, as in
+#'   [analyseClusterBreakpoints()].
 #' @return A list of class `bpContext`.
 #'
 #' @examples
@@ -58,13 +60,15 @@ breakpointContext <- function(ts, df, bp = NULL, variables = c("CPUE", "mean_len
 							  common_tol_months = 6, common_min_share = 0.75, mirror_min = 0.5,
 							  spatial_window = 12, detector = "envcpt", detector_args = list(),
 							  deseason = TRUE, window = 72, alpha = 0.1, transient_tau_frac = 0.5,
-							  spatial_alpha = 0.05, Linf = 150.3, K = 0.442, t0 = -0.244) {
+							  spatial_alpha = 0.05, species = .speciesOf(NULL, ts),
+							  growth = growthParams(species)) {
+	growth <- .checkGrowth(growth)
 	settings <- list(variables = variables, group = group, hbf_abrupt_months = hbf_abrupt_months,
 					 common_tol_months = common_tol_months, common_min_share = common_min_share,
 					 mirror_min = mirror_min, spatial_window = spatial_window, detector = detector,
 					 detector_args = detector_args, deseason = deseason, window = window, alpha = alpha,
 					 transient_tau_frac = transient_tau_frac, spatial_alpha = spatial_alpha,
-					 Linf = Linf, K = K, t0 = t0)
+					 species = species, growth = growth)
 	if (is.null(bp))
 		bp <- analyseClusterBreakpoints(ts, df, variables = variables, group = group,
 										hbf_abrupt_months = hbf_abrupt_months,
@@ -73,7 +77,7 @@ breakpointContext <- function(ts, df, bp = NULL, variables = c("CPUE", "mean_len
 										spatial_window = spatial_window, detector = detector,
 										detector_args = detector_args, deseason = deseason, window = window,
 										alpha = alpha, transient_tau_frac = transient_tau_frac,
-										spatial_alpha = spatial_alpha, Linf = Linf, K = K, t0 = t0)
+										spatial_alpha = spatial_alpha, species = species, growth = growth)
 	if (!"cand_date" %in% names(bp))
 		stop("`bp` has no cand_date column (made by an older version of the package). Leave bp = NULL.")
 	clusters <- sort(unique(ts$cluster))
@@ -220,7 +224,7 @@ inspectBreakpoint <- function(ctx, row = NULL, cluster = NULL, variable = NULL, 
 	pr <- .bpPrepare(d0$date, d0[[variable]], variable, d0$mean_len, s$deseason)
 	if (length(pr$y) < 48) stop("Series shorter than 48 months: not analysed by the pipeline either.")
 	abrupt_months <- if (variable == "mean_hbf") s$hbf_abrupt_months else NULL
-	tcOf <- function(ct) .bpTimescale(pr$t, pr$ml, ct, abrupt_months, s$Linf, s$K, s$t0)
+	tcOf <- function(ct) .bpTimescale(pr$t, pr$ml, ct, abrupt_months, s$growth)
 
 	## ---- centre of the local fit ----
 	scan <- NULL
@@ -295,7 +299,7 @@ inspectBreakpoint <- function(ctx, row = NULL, cluster = NULL, variable = NULL, 
 		.bpSpatialRow(tab, ch$s_hat, dd, s$spatial_window, s$spatial_alpha, ch$class)))
 	sens_window <- do.call(rbind, lapply(spatial_windows, function(w)
 		.bpSpatialRow(tab, ch$s_hat, ch$d_hat, w, s$spatial_alpha, ch$class)))
-	vbLen <- function(age_m) s$Linf * (1 - exp(-s$K * (age_m / 12 - s$t0)))
+	vbLen <- function(age_m) with(s$growth, Linf * (1 - exp(-K * (age_m / 12 - t0))))
 	tc_bounds <- data.frame(
 		class = c("abrupt", "ambiguous", "gradual"),
 		T_c_range = c(sprintf("T_c >= %g", ch$d_hi), sprintf("%g <= T_c < %g", ch$d_lo, ch$d_hi),

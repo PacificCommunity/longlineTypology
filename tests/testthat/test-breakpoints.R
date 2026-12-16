@@ -9,11 +9,12 @@ mkSeries <- function(n = 420, seed = 1, sd = 1, shift = 0, at = 200, duration = 
 }
 
 test_that("vbAgeMonths() uses t0 in years and returns NA at or above Linf", {
-	expect_equal(vbAgeMonths(0), -0.244 * 12)
+	gr <- growthParams("yft")
+	expect_equal(vbAgeMonths(0, gr), -0.244 * 12)
 	L <- 117
-	expect_equal(vbAgeMonths(L), (-0.244 - log(1 - L / 150.3) / 0.442) * 12)
-	expect_true(is.na(vbAgeMonths(150.3)))
-	expect_true(is.na(vbAgeMonths(NA)))
+	expect_equal(vbAgeMonths(L, gr), (-0.244 - log(1 - L / 150.3) / 0.442) * 12)
+	expect_true(is.na(vbAgeMonths(150.3, gr)))
+	expect_true(is.na(vbAgeMonths(NA, gr)))
 })
 
 test_that("analyseBreakpoints() returns a typed 0-row frame on a flat series", {

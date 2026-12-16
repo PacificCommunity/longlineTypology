@@ -28,8 +28,7 @@
 #' @export
 clusterTable <- function(data, cluster) {
 	.checkMapData(data, cluster, "E")
-	sp  <- sub("_n$", "", grep("^[A-Za-z0-9]+_n$", names(data), value = TRUE))
-	sp  <- setdiff(sp, "total")
+	sp  <- .speciesCodes(data)
 	lev <- sort(unique(cluster[!is.na(cluster)]))
 	if ("mean_hbf" %in% names(data) && "hbf_outlier" %in% names(data))
 		data$mean_hbf[!data$hbf_outlier %in% "valid"] <- NA

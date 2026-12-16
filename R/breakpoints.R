@@ -78,7 +78,7 @@ utils::globalVariables(c("x", "start_date", "end_plot", "lab"))
 #' no remaining row gets `NA`, which the breakpoint analysis drops. CPUE is
 #' not affected. If `hbf_outlier` is absent, every HBF value is used.
 #'
-#' @param df Data frame with `cluster`, `ymd`, `yft_n`, `E`, `mean_len`,
+#' @param df Data frame with `cluster`, `ymd`, `<species>_n`, `E`, `mean_len`,
 #'   `mean_hbf` columns, and optionally `len_source` and `hbf_outlier`.
 #'   Missing `mean_len` / `mean_hbf` values are ignored.
 #' @param use_imputed Use every HBF value, whatever its `hbf_outlier`.
@@ -88,13 +88,17 @@ utils::globalVariables(c("x", "start_date", "end_plot", "lab"))
 #' @param hbf_valid Character, values of `hbf_outlier` marking a reported
 #'   HBF (default `"valid"`). Rows with any other value are left out of
 #'   `mean_hbf`.
-#' @param verbose Print the length sources used. Default `TRUE`.
+#' @param verbose Print the species and the length sources used. Default
+#'   `TRUE`.
+#' @param species Focal species, whose catch gives the CPUE. `NULL` (default):
+#'   the species attached by [breakpointData()], otherwise `"yft"`.
 #'
 #' @return A data frame with one row per (cluster, month) present in `df`,
 #'   columns `cluster`, `date` (the earliest date of the month in `df`),
 #'   `CPUE`, `mean_len`, `mean_hbf`, and `n_len`,
 #'   `n_hbf` (number of rows behind each `mean_len` / `mean_hbf` value),
-#'   sorted by cluster then date.
+#'   sorted by cluster then date. Attribute `"species"` holds the focal
+#'   species.
 #'
 #' @examples
 #' mock <- mockLonglineData()
@@ -106,9 +110,11 @@ utils::globalVariables(c("x", "start_date", "end_plot", "lab"))
 #' @family breakpoint analysis
 #' @export
 aggregateClusterTimeSeries <- function(df, use_imputed = FALSE, len_exclude = NULL,
-									   hbf_valid = "valid", verbose = TRUE) {
+									   hbf_valid = "valid", verbose = TRUE, species = NULL) {
+	species <- .speciesOf(species, df)
+	sp_n    <- .catchCol(df, species)
 	len_exclude <- .checkLenExclude(df, len_exclude)
-	if (verbose) message(.lenSourceText(df, len_exclude))
+	if (verbose) message("CPUE: ", sp_n, " / E. ", .lenSourceText(df, len_exclude))
 	## One group per cluster and calendar month; the breakpoint analysis
 	## indexes the series by month (.bpMonthIdx()).
 	key   <- paste(as.character(df$cluster), .bpMonthIdx(df$ymd), sep = "\r")
@@ -122,8 +128,8 @@ aggregateClusterTimeSeries <- function(df, use_imputed = FALSE, len_exclude = NU
 	if (length(len_exclude)) len[df$len_source %in% len_exclude] <- NA
 	if (!use_imputed && "hbf_outlier" %in% names(df)) hbf[!df$hbf_outlier %in% hbf_valid] <- NA
 
-	sums <- rowsum(as.matrix(df[, c("yft_n", "E")]), group = key, reorder = FALSE)
-	CPUE <- sums[, "yft_n"] / sums[, "E"]
+	sums <- rowsum(as.matrix(df[, c(sp_n, "E")]), group = key, reorder = FALSE)
+	CPUE <- sums[, sp_n] / sums[, "E"]
 
 	## mean and number of non-missing values per key
 	mean_by_key <- function(x) {
@@ -136,7 +142,9 @@ aggregateClusterTimeSeries <- function(df, use_imputed = FALSE, len_exclude = NU
 
 	out <- data.frame(cluster = d_cluster, date = d_date, CPUE = CPUE,
 					  mean_len = ml$mean, mean_hbf = mh$mean, n_len = ml$n, n_hbf = mh$n)
-	out[order(out$cluster, out$date), ]
+	out <- out[order(out$cluster, out$date), ]
+	attr(out, "species") <- species
+	out
 }
 
 
@@ -149,28 +157,20 @@ aggregateClusterTimeSeries <- function(df, use_imputed = FALSE, len_exclude = NU
 #' returns the age in months. Used as the cohort timescale of the breakpoint
 #' analysis.
 #'
-#' The default growth parameters are for yellowfin tuna in the western and
-#' central Pacific Ocean (Farley et al. 2020).
-#'
-#' @references Farley, J., Krusic-Golub, K., Eveson, P., Clear, N.,
-#'   Roupsard, F., Sanchez, C., Nicol, S. and Hampton, J. (2020). Age and
-#'   growth of yellowfin and bigeye tuna in the western and central Pacific
-#'   Ocean from otoliths. WCPFC-SC16-2020/SA-WP-02, Western and Central
-#'   Pacific Fisheries Commission.
-#'
 #' @param len Numeric, fork length (cm).
-#' @param Linf,K,t0 Growth parameters (cm, per year, years). Defaults:
-#'   yellowfin, Farley et al. (2020).
+#' @param growth Growth parameters: the list of [growthParams()], or
+#'   `c(Linf = , K = , t0 = )` in cm, per year and years.
 #' @return Numeric, age in months; `NA` where `len >= Linf`.
-#'
 #' @examples
-#' vbAgeMonths(c(80, 100, 120))
+#' vbAgeMonths(c(80, 100, 120), growthParams("yft"))
+#' vbAgeMonths(c(80, 100), c(Linf = 110, K = 0.4, t0 = -0.5))
 #'
 #' @family breakpoint analysis
 #' @export
-vbAgeMonths <- function(len, Linf = 150.3, K = 0.442, t0 = -0.244) {
-	out <- rep(NA_real_, length(len)); ok <- !is.na(len) & len < Linf
-	out[ok] <- (t0 - log(1 - len[ok] / Linf) / K) * 12
+vbAgeMonths <- function(len, growth) {
+	growth <- .checkGrowth(growth)
+	out <- rep(NA_real_, length(len)); ok <- !is.na(len) & len < growth$Linf
+	out[ok] <- (growth$t0 - log(1 - len[ok] / growth$Linf) / growth$K) * 12
 	out
 }
 
@@ -389,9 +389,9 @@ spatialMonthTable <- function(df, cluster_id, group = "flag", date_col = "date")
 	list(dates = dates, x = x, t = t, y = y, ml = ml, clim = clim)
 }
 
-.bpTimescale <- function(t, ml, ct, abrupt_months = NULL, Linf = 150.3, K = 0.442, t0 = -0.244) {
+.bpTimescale <- function(t, ml, ct, abrupt_months = NULL, growth) {
 	if (!is.null(abrupt_months)) return(abrupt_months)
-	suppressWarnings(stats::median(vbAgeMonths(ml[abs(t - ct) <= 12], Linf, K, t0), na.rm = TRUE))
+	suppressWarnings(stats::median(vbAgeMonths(ml[abs(t - ct) <= 12], growth), na.rm = TRUE))
 }
 
 .bpClassify <- function(ch, transient_tau_frac = 0.5) {
@@ -445,8 +445,11 @@ spatialMonthTable <- function(df, cluster_id, group = "flag", date_col = "date")
 #'   skip the composition / relocation test.
 #' @param spatial_window,spatial_alpha Window (months) and significance level
 #'   of that test.
-#' @param Linf,K,t0 Growth parameters for [vbAgeMonths()] (default:
-#'   yellowfin, Farley et al. 2020).
+#' @param species Focal species, the one of `x` and `mean_len`. Default
+#'   `"yft"`.
+#' @param growth Growth parameters of the species, `c(Linf = , K = , t0 = )`.
+#'   Default: those of [growthParams()]. Not used when `abrupt_months` is
+#'   given.
 #' @return Data frame, one row per significant change (0 rows if none).
 #'   `cand_date` is the EnvCpt / PELT candidate the change was characterised
 #'   around (used by [inspectBreakpoint()] to reproduce it).
@@ -468,8 +471,9 @@ analyseBreakpoints <- function(dates, x, variable, mean_len,
 								 deseason = TRUE, window = 72, alpha = 0.1,
 								 abrupt_months = NULL, transient_tau_frac = 0.5,
 								 spatial_table = NULL, spatial_window = 12, spatial_alpha = 0.05,
-								 Linf = 150.3, K = 0.442, t0 = -0.244) {
+								 species = "yft", growth = growthParams(species)) {
 	detector <- match.arg(detector)
+	if (is.null(abrupt_months)) growth <- .checkGrowth(growth)
 	empty <- .bpEmpty()
 	pr <- .bpPrepare(dates, x, variable, mean_len, deseason)
 	if (length(pr$y) < 48) return(empty)
@@ -490,7 +494,7 @@ analyseBreakpoints <- function(dates, x, variable, mean_len,
 	}
 
 	rows <- lapply(unique(t[cand]), function(ct)
-		.bpCharacterise(t, y, ct, T_c = .bpTimescale(t, ml, ct, abrupt_months, Linf, K, t0), window = window))
+		.bpCharacterise(t, y, ct, T_c = .bpTimescale(t, ml, ct, abrupt_months, growth), window = window))
 	rows <- rows[!vapply(rows, is.null, logical(1))]
 	if (!length(rows)) return(empty)
 	ch <- do.call(rbind, rows)
@@ -603,6 +607,11 @@ flagCommonBreaks <- function(bp, n_clusters, tol_months = 6, min_share = 0.75) {
 #'   relabelled "switch". Default 0.5.
 #' @param spatial_window Months before / after for the composition,
 #'   relocation and mirror tests. Default 12.
+#' @param species Focal species, the one of the CPUE and `mean_len` of `ts`.
+#'   Default: the species attached by [aggregateClusterTimeSeries()],
+#'   otherwise `"yft"`.
+#' @param growth Growth parameters of the species, `c(Linf = , K = , t0 = )`.
+#'   Default: those of [growthParams()].
 #' @param ... Passed to [analyseBreakpoints()].
 #' @return Data frame with `cluster`, `variable`, the columns of
 #'   [analyseBreakpoints()], `mirror_share`, `mirror_cluster` and `common`.
@@ -623,7 +632,9 @@ flagCommonBreaks <- function(bp, n_clusters, tol_months = 6, min_share = 0.75) {
 analyseClusterBreakpoints <- function(ts, df = NULL, variables = c("CPUE", "mean_len", "mean_hbf"),
 									  group = "flag", hbf_abrupt_months = 12,
 									  common_tol_months = 6, common_min_share = 0.75,
-									  mirror_min = 0.5, spatial_window = 12, ...) {
+									  mirror_min = 0.5, spatial_window = 12,
+									  species = .speciesOf(NULL, ts), growth = growthParams(species), ...) {
+	growth   <- .checkGrowth(growth)
 	clusters <- sort(unique(ts$cluster))
 	tabs <- if (is.null(df)) NULL else
 		stats::setNames(lapply(clusters, function(cl) spatialMonthTable(df, cl, group = group)),
@@ -636,7 +647,8 @@ analyseClusterBreakpoints <- function(ts, df = NULL, variables = c("CPUE", "mean
 			res <- withCallingHandlers(
 				analyseBreakpoints(d$date, d[[v]], v, d$mean_len, spatial_table = tab,
 								   spatial_window = spatial_window,
-								   abrupt_months = if (v == "mean_hbf") hbf_abrupt_months else NULL, ...),
+								   abrupt_months = if (v == "mean_hbf") hbf_abrupt_months else NULL,
+								   species = species, growth = growth, ...),
 				bpDetectorError = function(w) invokeRestart("muffleWarning"))
 			if (!is.null(attr(res, "error")))
 				failed[[length(failed) + 1]] <- data.frame(cluster = cl, variable = v, error = attr(res, "error"),

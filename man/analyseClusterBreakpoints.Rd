@@ -14,6 +14,8 @@ analyseClusterBreakpoints(
   common_min_share = 0.75,
   mirror_min = 0.5,
   spatial_window = 12,
+  species = .speciesOf(NULL, ts),
+  growth = growthParams(species),
   ...
 )
 }
@@ -39,6 +41,13 @@ relabelled "switch". Default 0.5.}
 
 \item{spatial_window}{Months before / after for the composition,
 relocation and mirror tests. Default 12.}
+
+\item{species}{Focal species, the one of the CPUE and \code{mean_len} of \code{ts}.
+Default: the species attached by \code{\link[=aggregateClusterTimeSeries]{aggregateClusterTimeSeries()}},
+otherwise \code{"yft"}.}
+
+\item{growth}{Growth parameters of the species, \code{c(Linf = , K = , t0 = )}.
+Default: those of \code{\link[=growthParams]{growthParams()}}.}
 
 \item{...}{Passed to \code{\link[=analyseBreakpoints]{analyseBreakpoints()}}.}
 }

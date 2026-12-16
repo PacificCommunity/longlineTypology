@@ -16,7 +16,8 @@ plotClusterMap(
   ncol = 2,
   xlim = NULL,
   ylim = NULL,
-  len_exclude = NULL
+  len_exclude = NULL,
+  species = NULL
 )
 }
 \arguments{
@@ -48,6 +49,9 @@ the cells.}
 
 \item{len_exclude}{Values of \code{len_source} whose lengths are left out of
 the mean length maps. \code{NULL} (default) uses every length.}
+
+\item{species}{Focal species. \code{NULL} (default): the species attached to
+\code{data} by \code{\link[=clusterData]{clusterData()}}, otherwise \code{"yft"}.}
 }
 \value{
 A ggplot object, or a patchwork object with \code{profiles = TRUE}.
@@ -60,8 +64,8 @@ above it and per latitude band on its right, computed from the rows of
 each band.
 }
 \details{
-Values per cell: CPUE = \code{sum(yft_n) / sum(E)} (all rows); mean length
-weighted by \code{yft_n} (rows with a length and yellowfin catch, sources in
+Values per cell: CPUE = \verb{sum(<species>_n) / sum(E)} (all rows); mean length
+weighted by \verb{<species>_n} (rows with a length and catch of the species, sources in
 \code{len_exclude} left out); mean HBF = row mean (valid HBF only when
 \code{hbf_outlier} is present).
 }

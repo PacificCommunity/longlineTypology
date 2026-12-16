@@ -2,21 +2,24 @@
 % Please edit documentation in R/clustering.R
 \name{orderClusters}
 \alias{orderClusters}
-\title{Reorder clusters by descending yellowfin catch or fraction}
+\title{Reorder clusters by descending catch or fraction of a species}
 \usage{
-orderClusters(df, by = c("yft_w", "yft_frac"))
+orderClusters(df, by = "w", species = "yft")
 }
 \arguments{
-\item{df}{A dataframe with a \code{cluster} column, plus \code{yft_w} when
-\code{by = "yft_w"}, or \code{yft_n} and \code{total_n} when \code{by = "yft_frac"}.}
+\item{df}{A dataframe with a \code{cluster} column, plus \verb{<species>_w} when
+\code{by = "w"}, or \verb{<species>_n} and \code{total_n} when \code{by = "frac"}.}
 
 \item{by}{Ordering criterion, one of:
 \describe{
-\item{\code{"yft_w"}}{(default) total yellowfin catch in weight,
-\code{sum(yft_w)} (missing values ignored).}
-\item{\code{"yft_frac"}}{yellowfin fraction of the cluster's catch in
-number, \code{sum(yft_n) / sum(total_n)}.}
-}}
+\item{\code{"w"}}{(default) total catch of the species in weight,
+\verb{sum(<species>_w)} (missing values ignored).}
+\item{\code{"frac"}}{fraction of the species in the cluster's catch in
+number, \verb{sum(<species>_n) / sum(total_n)}.}
+}
+The full name (e.g. \code{"yft_w"}) is also accepted, for the focal species.}
+
+\item{species}{Focal species. Default \code{"yft"}.}
 }
 \value{
 The input dataframe with \code{cluster} replaced by a factor ordered
@@ -26,15 +29,15 @@ order, are stored in \code{attr(, "old_ids")}: new label \code{i} is old label
 }
 \description{
 Renumbers cluster labels so that cluster 1 ranks highest on the chosen
-yellowfin criterion, cluster 2 second, and so on. Ensures consistent,
+criterion for the focal species, cluster 2 second, and so on. Ensures consistent,
 interpretable ordering across runs.
 }
 \examples{
 df <- data.frame(cluster = c(1, 1, 2, 3),
                  yft_n = c(10, 5, 40, 2), total_n = c(20, 20, 50, 10),
                  yft_w = c(1, 1, 3, 9))
-attr(orderClusters(df), "old_ids")                    # by yellowfin weight
-attr(orderClusters(df, by = "yft_frac"), "old_ids")   # by yellowfin fraction
+attr(orderClusters(df), "old_ids")                # by yellowfin weight
+attr(orderClusters(df, by = "frac"), "old_ids")   # by yellowfin fraction
 
 }
 \seealso{

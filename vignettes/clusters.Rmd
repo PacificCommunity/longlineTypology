@@ -1,17 +1,18 @@
 ---
-title: "Clustering longline fishing strategies"
+title: "The clustering method, step by step"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Clustering longline fishing strategies}
+  %\VignetteIndexEntry{The clustering method, step by step}
   %\VignetteEncoding{UTF-8}
   %\VignetteEngine{knitr::rmarkdown}
 editor_options:
   chunk_output_type: console
 params:
   scenario: "sp_hbf_latabs"
+  species: "yft"  # focal species: ranks the clusters by its catch in weight
   outdir: ""      # "" = a temporary directory; set a path to keep the outputs
   data_path: ""   # "" = mock data from mockLonglineData(); set the path to a seafisheries RDS
-  n_pc: 0         # 0 = use pca_method; integer >= 2 overrides the number of PCs kept
+  n_pc: 4         # number of principal components kept; 0 = choose it with pca_method
 ---
 
 ```{r knit_options, include = FALSE}
@@ -32,13 +33,18 @@ dir.create(outdir, showWarnings = FALSE, recursive = TRUE)
 stat_list <- list()
 ```
 
-This document demonstrates clustering of operational longline data to identify
-fishing typologies. By default it runs on a small simulated dataset (`mockLonglineData()`); for a
-real analysis, point `data_path` to the output of the `seafisheries`
-processing pipeline (same format), e.g.
+This document shows what `runClustering()` does, one step at a time, with the
+functions of the package. To cluster a dataset and make the reports, use
+`runClustering()` directly: see `vignette("longlineTypology")`.
+
+By default it runs on a small simulated dataset (`mockLonglineData()`). It can
+also be rendered on a dataset in the format of the `seafisheries` package.
+`knit_root_dir` makes the relative paths start from the working directory
+instead of the folder of the vignette:
 
 ```{r render_example, eval = FALSE}
-rmarkdown::render("clusters.Rmd",
+rmarkdown::render("vignettes/clusters.Rmd",
+                  knit_root_dir = getwd(),
                   params = list(scenario  = "sp_hbf_latabs",
                                 data_path = "path/to/LL_EC_LF.RDS",
                                 outdir    = "cluster_outputs/"))
@@ -47,14 +53,15 @@ rmarkdown::render("clusters.Rmd",
 Summary:
 
 - Recomputes species fractions for the species used by the scenario
-- Selects relevant variables for clustering and filters invalid hbf / length rows
+- Selects the clustering variables and drops the rows without a valid HBF or a
+  length, when the scenario uses them
 - Fits the scaling and the PCA on the rows inside a fit window of years, then
   projects every row (inside and outside the window) with those same parameters
 - Uses the gap statistic over bootstrap replicates to find candidate numbers of
   clusters K
 - Runs kmeans on the fit-window rows for every candidate K, assigns every row
-  to the nearest centroid, and records an ordering of the clusters by
-  yellowfin catch
+  to the nearest centroid, and records an ordering of the clusters by the
+  catch of the focal species (yellowfin by default)
 - Saves a diagnostics object that downstream reports read (no dataset inside)
 
 # Load dataset
@@ -66,15 +73,19 @@ stat_list$nrow_total <- nrow(EC_clean)
 
 The mock data are simulated from four fishing strategies with distinct species composition,
 latitude band, hooks between floats and fish length, so the clustering has
-structure to find. They span 1985 to 2022 and follow the `seafisheries` output
+structure to find. The strategies are more distinct than real ones. The data span 1985 to 2022 and follow the `seafisheries` output
 format.
 
 # Define clustering parameters
 
 ```{r parameter_values}
 # PCA parameters
-pca_method             <- "n_components" # "threshold" or "n_components"
+pca_method             <- "n_components" # Used when n_pc = 0: "threshold" or "n_components"
 pca_variance_threshold <- 0.7            # Used only when pca_method = "threshold"
+
+# Length sources not used (values of len_source), e.g. "aggregated_allyear".
+# character(0) uses every length that is not missing.
+len_exclude            <- character(0)
 
 # kmeans / gap statistic parameters (sized for the mock data; for the full
 # dataset use e.g. sample_no = 20000, nstart = 30)
@@ -92,16 +103,6 @@ fit_year_min           <- 1990
 fit_year_max           <- 2022
 ```
 
-How the number of principal components is chosen:
-
-- `n_pc > 0` (parameter): manual override, clamped to the number of PCs the
-  scenario provides.
-- `pca_method = "n_components"`: `nSpeciesComponents()` keeps one component
-  fewer than the number of species in the scenario (the species fractions sum
-  to 1, so one of them is redundant), with a minimum of 2.
-- `pca_method = "threshold"`: keeps enough components to explain
-  `pca_variance_threshold` of the variance.
-
 # Select and prepare variables
 
 `selectScenario()` turns the scenario string into column names. Tokens are
@@ -109,7 +110,7 @@ joined with `_`, e.g. `yba` (yellowfin, bigeye, albacore), `ybas` (+ skipjack),
 `sp` (yellowfin, bigeye, albacore, others), `hbf`, `len`, `lat`, `latabs`,
 `lon`.
 
-`recalcSpeciesFractions()` recomputes `total_n` and the fractions so that the
+`recalcSpeciesFractions()`, called by `prepareClusterData()`, recomputes `total_n` and the fractions so that the
 fractions of the species *used by the scenario* sum to 1 in every row.
 
 The z-score parameters (mean and sd of each variable) are computed on the
@@ -117,22 +118,14 @@ fit-window rows only, then applied to every row with `applyScaleParams()`, so
 that all rows share one scale and rows outside the window do not influence the
 fit.
 
+`prepareClusterData()` recomputes the fractions, and drops the rows without a
+valid HBF (`hbf_outlier`) or without a length when the scenario uses these
+variables. Every length that is not missing is used, whatever its origin
+(`len_source`); `len_exclude` removes chosen origins.
+
 ```{r select_prepare_vars}
-EC_clean <- recalcSpeciesFractions(EC_clean, scenario)
-
 pca_select <- selectScenario(scenario)
-
-uses_hbf <- any(c("mean_hbf", "hbf_cat") %in% pca_select)
-uses_len <- "mean_len" %in% pca_select
-
-if (uses_hbf) {
-	stopifnot("hbf_outlier" %in% names(EC_clean))
-	EC_clean <- EC_clean[EC_clean$hbf_outlier == "valid", , drop = FALSE]
-}
-if (uses_len) {
-	stopifnot("len_source" %in% names(EC_clean))
-	EC_clean <- EC_clean[EC_clean$len_source != "imputed", , drop = FALSE]
-}
+EC_clean   <- prepareClusterData(EC_clean, scenario, len_exclude)
 stat_list$nrow_after_validity_filter <- nrow(EC_clean)
 
 cat("Variables selected for clustering:\n")
@@ -158,38 +151,66 @@ pca_scaled <- applyScaleParams(select_dat, scale_params)
 # Principal Component Analysis
 
 The PCA is fitted on the fit-window rows, then every row is projected into it
-with `predict()`.
+with `predict()`. It turns the clustering variables, which are correlated, into
+uncorrelated components ordered by the variance they explain. Kmeans then runs on
+the first ones only.
 
-```{r pca}
+```{r pca_fit}
 # 3) Fit the PCA on the fit rows only
 pca_res <- customPCA(pca_scaled[idx_fit, , drop = FALSE],
 					 variance_threshold = pca_variance_threshold,
 					 print_it = FALSE)
 
-max_pc <- ncol(pca_res$x)
+pca_var <- pca_res$sdev^2 / sum(pca_res$sdev^2)
+knitr::kable(data.frame(Component = seq_along(pca_var),
+						Variance = 100 * pca_var, Cumulative = 100 * cumsum(pca_var)),
+			 digits = 1, col.names = c("Component", "% of variance", "Cumulative %"))
+```
+
+```{r pca_plots, fig.width = 5, fig.height = 4.5}
+pca_plots <- plotPCA(pca_res, pca_res$x)
+pca_plots$loadings
+pca_plots$scatter
+```
+
+## Number of components
+
+The scenario `sp_hbf_latabs` has 6 variables, but the 4 species fractions sum to
+1 in every row: once three are known, so is the fourth. The last component is
+therefore empty, and at most 5 are informative.
+
+The default keeps **4 components** (`n_pc = 4`). The species composition alone
+spans 3 dimensions (4 fractions minus one). The fourth component leaves room for
+differences in HBF and latitude that do not follow the species composition.
+Components mix all the variables, so none of them belongs to a single variable:
+the correlation circle above shows which variables make up the first two.
+
+The scores are not rescaled, so a component counts in the distances of kmeans in
+proportion to its variance: adding one with a small variance changes the
+clusters little, and removing one with a large variance changes them a lot. It
+can still change the selected K: on the mock data the fourth component has about
+4 % of the variance, the clusters at K = 4 are nearly the same with 3 or 4
+components, but the gap statistic selects larger K more often with 4.
+Check the table above before changing the default, in particular for a scenario
+with more variables.
+
+- `n_pc`: number of components kept, reduced to the number available.
+- `n_pc = 0` and `pca_method = "n_components"`: number of species of the scenario
+  minus one, at least 2 (`nSpeciesComponents()`).
+- `n_pc = 0` and `pca_method = "threshold"`: enough components to explain
+  `pca_variance_threshold` of the variance.
+
+```{r pca}
+# components with a non-zero variance
+max_pc <- max(2, sum(pca_res$sdev > 1e-8 * pca_res$sdev[1]))
 
 if (n_pc > 0) {
-	if (n_pc != round(n_pc)) stop("n_pc must be an integer, got ", n_pc)
-	n_pc_used <- as.integer(n_pc)
-	if (n_pc_used < 2) stop("n_pc must be >= 2, got ", n_pc_used)
-	if (max_pc < 2) stop("Scenario '", scenario, "' yields only ", max_pc,
-						 " PC(s); at least 2 are required")
-	if (n_pc_used > max_pc) {
-		warning("n_pc = ", n_pc_used, " exceeds the ", max_pc,
-				" PCs available for scenario '", scenario,
-				"'; clamping to ", max_pc)
-		n_pc_used <- max_pc
-	}
-	pca_res$no_var <- n_pc_used
-	cat("PCA retained", pca_res$no_var, "components (manual override, requested",
-		n_pc, "of", max_pc, "available)\n\n")
+	if (n_pc != round(n_pc) || n_pc < 2) stop("n_pc must be 0 or an integer >= 2, got ", n_pc)
+	pca_res$no_var <- min(as.integer(n_pc), max_pc)
 } else if (pca_method == "n_components") {
 	pca_res$no_var <- nSpeciesComponents(scenario, min_components = 2)
-	cat("PCA retained", pca_res$no_var, "components\n\n")
-} else {
-	cat("PCA retained", pca_res$no_var, "components explaining >=",
-		pca_variance_threshold * 100, "% of variance\n\n")
 }
+cat("PCA retained", pca_res$no_var, "of", max_pc, "components\n")
 
 # 4) Project EVERY row (fit rows and rows outside the fit window) into that PCA.
 #    pca_res$x only holds the fit rows, so it can't be used for all rows.
@@ -268,6 +289,13 @@ cat("\nCluster number distribution across replicates:\n")
 print(freq_table)
 ```
 
+Left: gap statistic of each replicate and its mean (red). Right: the selected K
+is the first one at or above the dashed line.
+
+```{r gap_plot, fig.width = 7, fig.height = 3.5}
+plotGapSet(gap_stat)
+```
+
 # Apply clustering
 
 For each candidate K, kmeans is fitted on the fit-window data, and every row
@@ -275,8 +303,8 @@ For each candidate K, kmeans is fitted on the fit-window data, and every row
 with `assignClusters()`. Results are stored as `cluster_k<K>` columns, with the
 labels kmeans returned.
 
-The clusters are also ranked by total yellowfin catch in weight
-(`orderClusters(by = "yft_w")`). The ranking is stored as an `old` to `new`
+The clusters are also ranked by the total catch in weight of the focal species
+(`orderClusters(by = "w", species = species)`). The ranking is stored as an `old` to `new`
 lookup per K in `cluster_reorder`; the `cluster_k<K>` columns themselves are
 not relabelled.
 
@@ -298,10 +326,10 @@ for (k in unique_ks) {
 	EC_clean[[col_name]] <- as.integer(raw_cluster)
 	kmeans_full[[as.character(k)]] <- res_k
 
-	# Ranking of the clusters by total yellowfin catch in weight
-	ordered_k <- orderClusters(data.frame(cluster = EC_clean[[col_name]],
-										  yft_w   = EC_clean$yft_w),
-							   by = "yft_w")
+	# Ranking of the clusters by the catch in weight of the focal species
+	ranked    <- EC_clean
+	ranked$cluster <- EC_clean[[col_name]]
+	ordered_k <- orderClusters(ranked, by = "w", species = species)
 	old_ids   <- attr(ordered_k, "old_ids")
 	cluster_reorder[[as.character(k)]] <- data.frame(old = old_ids,
 													 new = seq_along(old_ids))
@@ -319,7 +347,7 @@ for (k in unique_ks) {
 	tmp <- EC_clean
 	tmp$cluster <- tmp[[paste0("cluster_k", k)]]
 
-	summary_k <- summaryClusters(tmp)
+	summary_k <- summaryClusters(tmp, species = species)
 
 	cluster_sizes       <- table(tmp$cluster)
 	summary_k$n_obs     <- as.numeric(cluster_sizes[match(summary_k$cluster, names(cluster_sizes))])
@@ -337,11 +365,12 @@ for (k in unique_ks) {
 	cat("Replicate support:", replicate_support, "/", kmeans_set, "  \n")
 	cat("Between-cluster SS / total SS:", round(betweenss_ratio, 3), "\n\n")
 	print(knitr::kable(
-		summary_k[, c("cluster", "n_obs", "pct_data", "yft_n", "total_n",
-					  "yft_catch", "yft_frac")],
+		summary_k[, c("cluster", "n_obs", "pct_data", paste0(species, "_n"), "total_n",
+					  paste0(species, c("_catch", "_frac")))],
 		format    = "simple",
-		col.names = c("Cluster", "N", "% of Data", "YFT Caught", "Total Catch",
-					  "% of Total", "% YFT in Cluster"),
+		col.names = c("Cluster", "N", "% of Data", paste(toupper(species), "caught"), "Total Catch",
+					  paste("% of", toupper(species), "catch"),
+					  paste("%", toupper(species), "in Cluster")),
 		digits    = c(0, 0, 1, 0, 0, 1, 1)
 	))
 	cat("\n")
@@ -366,6 +395,8 @@ diagnostics <- list(
 
 	# run metadata
 	scenario     = scenario,
+	species      = species,         # focal species
+	growth       = if (species %in% growthParams()$species) growthParams(species),
 	pca_method   = pca_method,
 	pca_variance_threshold = if (pca_method == "threshold") pca_variance_threshold else NA,
 	pca_select   = pca_select,      # variable names -- don't recover via rotation rownames, fragile
@@ -396,11 +427,35 @@ diagnostics <- list(
 	# cluster assignment, without the dataset itself
 	cluster_k = EC_clean[, grep("^cluster_k", names(EC_clean)), drop = FALSE],
 
-	# cluster ordering by total yellowfin catch in weight: named list keyed
+	# cluster ordering by the catch in weight of the focal species: named list keyed
 	# by K, each a data.frame(old = cluster_k<K> label, new = rank)
-	cluster_reorder = cluster_reorder
+	cluster_reorder  = cluster_reorder,
+	cluster_order_by = paste0(species, "_w"),
+
+	# data source and settings, to reload the data and describe the run
+	data_path = if (data_path == "") NULL else normalizePath(data_path),
+	data_md5  = if (data_path == "") NULL else unname(tools::md5sum(data_path)),
+	settings  = list(scenario = scenario, species = species, n_pc = n_pc, pca_method = pca_method,
+					 pca_variance_threshold = pca_variance_threshold, len_exclude = len_exclude,
+					 fit_years = c(fit_year_min, fit_year_max), sample_no = sample_no,
+					 kmeans_set = kmeans_set, max_k = max_k, iter_max = iter_max,
+					 nstart = nstart, B = B_var, order_by = paste0(species, "_w"), seed = 123),
+	package_version = as.character(packageVersion("longlineTypology"))
 )
 
 saveRDS(diagnostics, file.path(outdir, "cluster_diagnostics.RDS"))
 cat("\nSaved diagnostics to", file.path(outdir, "cluster_diagnostics.RDS"), "\n")
+```
+
+# Same result with runClustering()
+
+`runClustering()` does all of the above in one call. With the same settings and
+seed, it gives the same clusters:
+
+```{r compare, eval = data_path == ""}
+diag <- runClustering(mockLonglineData(), scenario, species = species, n_pc = n_pc, pca_method = pca_method,
+					  len_exclude = len_exclude, fit_years = c(fit_year_min, fit_year_max),
+					  sample_no = sample_no, kmeans_set = kmeans_set, max_k = max_k,
+					  iter_max = iter_max, nstart = nstart, B = B_var, seed = 123, verbose = FALSE)
+all.equal(diag$cluster_k, diagnostics$cluster_k, check.attributes = FALSE)
 ```

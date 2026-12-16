@@ -22,9 +22,8 @@ breakpointContext(
   alpha = 0.1,
   transient_tau_frac = 0.5,
   spatial_alpha = 0.05,
-  Linf = 150.3,
-  K = 0.442,
-  t0 = -0.244
+  species = .speciesOf(NULL, ts),
+  growth = growthParams(species)
 )
 }
 \arguments{
@@ -38,7 +37,10 @@ the same settings; recomputed if \code{NULL}. It must contain \code{cand_date}.}
 
 \item{variables, group, hbf_abrupt_months, common_tol_months, common_min_share, mirror_min, spatial_window}{As in \code{\link[=analyseClusterBreakpoints]{analyseClusterBreakpoints()}}.}
 
-\item{detector, detector_args, deseason, window, alpha, transient_tau_frac, spatial_alpha, Linf, K, t0}{As in \code{\link[=analyseBreakpoints]{analyseBreakpoints()}}.}
+\item{detector, detector_args, deseason, window, alpha, transient_tau_frac, spatial_alpha}{As in \code{\link[=analyseBreakpoints]{analyseBreakpoints()}}.}
+
+\item{species, growth}{Focal species and its growth parameters, as in
+\code{\link[=analyseClusterBreakpoints]{analyseClusterBreakpoints()}}.}
 }
 \value{
 A list of class \code{bpContext}.

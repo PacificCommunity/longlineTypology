@@ -115,10 +115,10 @@ test_that("clusterReport renders a PDF from the diagnostics alone", {
 	skip_if(!rmarkdown::pandoc_available() || Sys.which("pdflatex") == "", "no pandoc / LaTeX")
 	m   <- mockDiagnostics()
 	out <- tempfile(fileext = ".pdf")
-	expect_message(clusterReport(m$diagnostics, k = names(m$diagnostics$kmeans_full)[1],
+	expect_warning(expect_message(clusterReport(m$diagnostics, k = names(m$diagnostics$kmeans_full)[1],
 								 output_file = out, subsample_size = 50, null_silhouette = TRUE,
 								 n_null = 3, len_exclude = "aggregated_allyear"),
-				   "Excluded: aggregated_allyear")
+				   "Excluded: aggregated_allyear"), "Focal species: yft")
 	expect_true(file.exists(out))
 })
 

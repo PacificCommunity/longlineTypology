@@ -67,6 +67,8 @@ clustering recovers. Cluster numbers follow the clustering (ordered by
 yellowfin catch), not the strategy order; column \code{mock_strategy} gives the
 strategy behind each row.
 
+\code{mean_len} is the mean length of yellowfin.
+
 About 2 \% of the rows have no valid HBF (\code{mean_hbf} is \code{NA} and
 \code{hbf_outlier} gives the reason). \code{len_source} gives the origin of each
 length: \code{"operational_real"}, \code{"operational_proxy"}, \code{"aggregated_year"},

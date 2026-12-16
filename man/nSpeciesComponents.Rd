@@ -4,21 +4,22 @@
 \alias{nSpeciesComponents}
 \title{Number of PCA components to retain from species count in a scenario}
 \usage{
-nSpeciesComponents(scenario, min_components = 2)
+nSpeciesComponents(scenario, min_components = 2, tokens = NULL)
 }
 \arguments{
 \item{scenario}{Character string, as passed to \code{\link[=selectScenario]{selectScenario()}}.}
 
 \item{min_components}{Integer; minimum value returned regardless of the
 species count. Default 2.}
+
+\item{tokens}{Additional tokens, as in \code{\link[=selectScenario]{selectScenario()}}.}
 }
 \value{
 Integer number of components to retain.
 }
 \description{
 Resolves \code{scenario} via \code{\link[=selectScenario]{selectScenario()}} and counts how many of the
-resulting columns are species-fraction variables (\code{yft_fraction},
-\code{bet_fraction}, \code{alb_fraction}, \code{skj_fraction}, \code{oth_fraction}). Returns
+resulting columns are species fractions (\verb{<species>_fraction}). Returns
 that count minus one, floored at \code{min_components}.
 }
 \examples{

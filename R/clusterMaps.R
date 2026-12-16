@@ -77,11 +77,11 @@ clusterColours <- function(k) {
 }
 
 ## Rows used for each variable, and its value per group:
-## CPUE = sum(yft_n) / sum(E); mean_len weighted by yft_n; mean_hbf row mean
-.mapRows <- function(data, variable, len_exclude = NULL) {
+## CPUE = sum(n) / sum(E), n the catch of the focal species; mean_len weighted by n; mean_hbf row mean
+.mapRows <- function(data, variable, sp_n, len_exclude = NULL) {
 	ok <- switch(variable,
-		CPUE     = !is.na(data$yft_n) & !is.na(data$E),
-		mean_len = !is.na(data$mean_len) & !is.na(data$yft_n) & data$yft_n > 0 &
+		CPUE     = !is.na(data[[sp_n]]) & !is.na(data$E),
+		mean_len = !is.na(data$mean_len) & !is.na(data[[sp_n]]) & data[[sp_n]] > 0 &
 			(if (length(len_exclude)) !data$len_source %in% len_exclude else TRUE),
 		mean_hbf = !is.na(data$mean_hbf) &
 			(if ("hbf_outlier" %in% names(data)) data$hbf_outlier %in% "valid" else TRUE),
@@ -89,14 +89,14 @@ clusterColours <- function(k) {
 	ok & !is.na(data$longitude) & !is.na(data$latitude)
 }
 
-.groupValue <- function(data, variable, key) {
+.groupValue <- function(data, variable, key, sp_n) {
 	num <- switch(variable,
-		CPUE     = data$yft_n,
-		mean_len = data$mean_len * data$yft_n,
+		CPUE     = data[[sp_n]],
+		mean_len = data$mean_len * data[[sp_n]],
 		mean_hbf = data$mean_hbf)
 	den <- switch(variable,
 		CPUE     = data$E,
-		mean_len = data$yft_n,
+		mean_len = data[[sp_n]],
 		mean_hbf = rep(1, nrow(data)))
 	s <- rowsum(cbind(num, den), key, reorder = FALSE)
 	stats::setNames(s[, 1] / s[, 2], rownames(s))
@@ -201,8 +201,8 @@ plotClusterShare <- function(data, cluster, weight = "E", cell_size = 1, ncol = 
 #' above it and per latitude band on its right, computed from the rows of
 #' each band.
 #'
-#' Values per cell: CPUE = `sum(yft_n) / sum(E)` (all rows); mean length
-#' weighted by `yft_n` (rows with a length and yellowfin catch, sources in
+#' Values per cell: CPUE = `sum(<species>_n) / sum(E)` (all rows); mean length
+#' weighted by `<species>_n` (rows with a length and catch of the species, sources in
 #' `len_exclude` left out); mean HBF = row mean (valid HBF only when
 #' `hbf_outlier` is present).
 #'
@@ -218,6 +218,8 @@ plotClusterShare <- function(data, cluster, weight = "E", cell_size = 1, ncol = 
 #'   one scale.
 #' @param len_exclude Values of `len_source` whose lengths are left out of
 #'   the mean length maps. `NULL` (default) uses every length.
+#' @param species Focal species. `NULL` (default): the species attached to
+#'   `data` by [clusterData()], otherwise `"yft"`.
 #' @param profiles Add longitude and latitude profiles (needs `patchwork`).
 #' @param ncol Maps per row.
 #'
@@ -233,16 +235,19 @@ plotClusterShare <- function(data, cluster, weight = "E", cell_size = 1, ncol = 
 #' @export
 plotClusterMap <- function(data, cluster, variable = c("CPUE", "mean_len", "mean_hbf"),
 						   cell_size = 1, limits = NULL, trans = "identity", clusters = NULL,
-						   profiles = TRUE, ncol = 2, xlim = NULL, ylim = NULL, len_exclude = NULL) {
+						   profiles = TRUE, ncol = 2, xlim = NULL, ylim = NULL, len_exclude = NULL,
+						   species = NULL) {
 	variable <- match.arg(variable)
-	need <- c("longitude", "latitude", switch(variable, CPUE = c("yft_n", "E"),
-											  mean_len = c("mean_len", "yft_n"), mean_hbf = "mean_hbf"))
+	species <- .speciesOf(species, data)
+	sp_n <- paste0(species, "_n")
+	need <- c("longitude", "latitude", switch(variable, CPUE = c(sp_n, "E"),
+											  mean_len = c("mean_len", sp_n), mean_hbf = "mean_hbf"))
 	.checkMapData(data, cluster, need)
 	if (profiles && !requireNamespace("patchwork", quietly = TRUE)) {
 		message("plotClusterMap(): profiles need the 'patchwork' package; drawing maps only.")
 		profiles <- FALSE
 	}
-	ok  <- .mapRows(data, variable, .checkLenExclude(data, len_exclude))
+	ok  <- .mapRows(data, variable, sp_n, .checkLenExclude(data, len_exclude))
 	d   <- data[ok, , drop = FALSE]
 	cl  <- as.integer(cluster[ok])
 	k   <- max(as.integer(cluster), na.rm = TRUE)
@@ -250,7 +255,7 @@ plotClusterMap <- function(data, cluster, variable = c("CPUE", "mean_len", "mean
 	lon <- .gridCell(d$longitude %% 360, cell_size)
 	lat <- .gridCell(d$latitude, cell_size)
 
-	cv <- .groupValue(d, variable, paste(cl, lon, lat, sep = "\r"))
+	cv <- .groupValue(d, variable, paste(cl, lon, lat, sep = "\r"), sp_n)
 	cell <- cbind(.splitKey(names(cv), c("cluster", "lon_cell", "lat_cell")), value = unname(cv))
 	cell[] <- lapply(cell, as.numeric)
 	cell <- cell[is.finite(cell$value), , drop = FALSE]
@@ -258,7 +263,7 @@ plotClusterMap <- function(data, cluster, variable = c("CPUE", "mean_len", "mean
 	if (is.null(limits)) limits <- unname(stats::quantile(cell$value, c(0.02, 0.98), na.rm = TRUE))
 	xl <- .mapLims(xlim, cell$lon_cell, cell_size)
 	yl <- .mapLims(ylim, cell$lat_cell, cell_size)
-	lab <- c(CPUE = "CPUE", mean_len = "Mean length", mean_hbf = "Mean HBF")[[variable]]
+	lab <- c(CPUE = paste("CPUE", toupper(species)), mean_len = "Mean length", mean_hbf = "Mean HBF")[[variable]]
 	fill <- ggplot2::scale_fill_viridis_c(trans = trans, limits = limits, oob = .squish,
 										  na.value = "grey30", name = lab)
 
@@ -274,7 +279,7 @@ plotClusterMap <- function(data, cluster, variable = c("CPUE", "mean_len", "mean
 	}
 
 	prof <- function(band) {
-		v <- .groupValue(d, variable, paste(cl, band, sep = "\r"))
+		v <- .groupValue(d, variable, paste(cl, band, sep = "\r"), sp_n)
 		out <- cbind(.splitKey(names(v), c("cluster", "band")), value = unname(v))
 		out[] <- lapply(out, as.numeric)
 		out <- out[is.finite(out$value), , drop = FALSE]

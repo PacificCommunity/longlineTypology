@@ -24,8 +24,20 @@ NULL
 #'   \item{Other}{`CPUE`, `flag`, `fleet`}
 #' }
 #'
+#' # Adding variables
+#' `tokens` adds tokens for other columns of the data, without changing the
+#' package: a named list, each name being a new token and each value the
+#' column(s) it stands for. The columns must be numeric or logical (`FALSE`
+#' and `TRUE` count as 0 and 1); code categories as numbers first. Columns
+#' named `<species>_fraction` are species fractions: they are computed from
+#' `<species>_n` by [recalcSpeciesFractions()], so any species of the data can
+#' be used.
+#'
 #' @param scenario Character string of underscore-separated tokens
 #'   (e.g. `"yba_hbf"`, `"yft_lat_month"`).
+#' @param tokens Optional named list of additional tokens, e.g.
+#'   `list(soak = "soak_time", swo = "swo_fraction")`. Names are made of
+#'   letters, digits and dots, and cannot replace a token of the package.
 #'
 #' @return A character vector of column names to extract from the data before
 #'   scaling and PCA.
@@ -34,44 +46,70 @@ NULL
 #' selectScenario("yba_hbf")
 #' selectScenario("yft_lat_month")
 #' selectScenario("sp_hbf_lon_lat")
+#' selectScenario("sp_hbf_soak", tokens = list(soak = "soak_time"))
 #'
 #' @family clustering utilities
 #' @export
-selectScenario <- function(scenario) {
-	token_map <- list(
-		yft    = "yft_fraction",
-		bet    = "bet_fraction",
-		alb    = "alb_fraction",
-		skj    = "skj_fraction",
-		oth    = "oth_fraction",
-		yba    = c("yft_fraction", "bet_fraction", "alb_fraction"),
-		ybas   = c("yft_fraction", "bet_fraction", "alb_fraction", "skj_fraction"),
-		sp     = c("yft_fraction", "bet_fraction", "alb_fraction", "oth_fraction"),
-		len    = "mean_len",
-		lens   = "sd_len",
-		lenAll = c("mean_len", "sd_len"),
-		hbf    = "mean_hbf",
-		hbfC   = "hbf_cat",
-		lat    = "latitude",
-		latabs = "latAbs",
-		lat7.5 = "lat7.5",
-		lon    = "longitude",
-		bat    = "bat",
-		batC   = "bat_cat",
-		month  = c("cosmonth", "sinmonth"),
-		qua    = "quarter",
-		CPUE   = "CPUE",
-		flag   = "flag",
-		fleet  = "fleet_cat"
-	)
-
+selectScenario <- function(scenario, tokens = NULL) {
+	token_map <- c(.TOKENS, .checkTokens(tokens))
 	components <- unlist(strsplit(scenario, "_"))
 	unknown <- setdiff(components, names(token_map))
 	if (length(unknown) > 0)
 		stop("Unknown scenario token(s): ", paste(unknown, collapse = ", "),
-			 ". Available: ", paste(names(token_map), collapse = ", "))
+			 ". Available: ", paste(names(token_map), collapse = ", "),
+			 ". Other columns can be added with `tokens`, see ?selectScenario.")
 
 	unique(unlist(token_map[components], use.names = FALSE))
+}
+
+## Tokens of the package
+.TOKENS <- list(
+	yft    = "yft_fraction",
+	bet    = "bet_fraction",
+	alb    = "alb_fraction",
+	skj    = "skj_fraction",
+	oth    = "oth_fraction",
+	yba    = c("yft_fraction", "bet_fraction", "alb_fraction"),
+	ybas   = c("yft_fraction", "bet_fraction", "alb_fraction", "skj_fraction"),
+	sp     = c("yft_fraction", "bet_fraction", "alb_fraction", "oth_fraction"),
+	len    = "mean_len",
+	lens   = "sd_len",
+	lenAll = c("mean_len", "sd_len"),
+	hbf    = "mean_hbf",
+	hbfC   = "hbf_cat",
+	lat    = "latitude",
+	latabs = "latAbs",
+	lat7.5 = "lat7.5",
+	lon    = "longitude",
+	bat    = "bat",
+	batC   = "bat_cat",
+	month  = c("cosmonth", "sinmonth"),
+	qua    = "quarter",
+	CPUE   = "CPUE",
+	flag   = "flag",
+	fleet  = "fleet_cat")
+
+.checkTokens <- function(tokens) {
+	if (is.null(tokens) || !length(tokens)) return(list())
+	tokens <- as.list(tokens)
+	nm <- names(tokens)
+	if (is.null(nm) || any(!nzchar(nm)) || anyDuplicated(nm) ||
+		!all(vapply(tokens, function(x) is.character(x) && length(x) > 0 && !anyNA(x), logical(1))))
+		stop("tokens must be a named list of column names, e.g. list(soak = \"soak_time\")")
+	if (any(bad <- !grepl("^[A-Za-z0-9.]+$", nm)))
+		stop("Token names are made of letters, digits and dots ('_' separates the tokens of a scenario): ",
+			 paste(nm[bad], collapse = ", "))
+	if (length(dup <- intersect(nm, names(.TOKENS))))
+		stop("Token name(s) already used by the package: ", paste(dup, collapse = ", "))
+	tokens
+}
+
+## Columns brought into a scenario by the user's tokens, except the species
+## fractions (computed by recalcSpeciesFractions()).
+.tokenCols <- function(scenario, tokens) {
+	used <- .checkTokens(tokens)[unlist(strsplit(scenario, "_"))]
+	cols <- unique(unlist(used, use.names = FALSE))
+	cols[!grepl("_fraction$", cols)]
 }
 
 
@@ -477,21 +515,27 @@ assignClusters <- function(df, centroids) {
 #' length, hooks between floats, and latitude depending on which columns are
 #' present. Always includes catch composition and date range.
 #'
-#' @param df A dataframe with at minimum columns `cluster`, `yft_n`, `bet_n`,
-#'   `alb_n`, `E`, and `ymd`. Optional columns `mean_len`, `mean_hbf`, and
+#' @param df A dataframe with at minimum columns `cluster`, `E`, `ymd` and the
+#'   catch in number of the species, `<species>_n`. Optional columns `mean_len`, `mean_hbf`, and
 #'   `latitude` are included in the summary when present.
+#' @param species Focal species. Default `"yft"`.
+#' @param total_species Species counted in the total catch. `NULL` (default)
+#'   uses every `<species>_n` column of the data.
 #'
 #' @return A dataframe with one row per cluster containing:
 #' \describe{
-#'   \item{`CPUE_min`, `CPUE_max`}{Range of daily mean CPUE (yft_n / E).}
+#'   \item{`CPUE_min`, `CPUE_max`}{Range of daily mean CPUE of the focal species
+#'     (`<species>_n / E`).}
 #'   \item{`len_min`, `len_max`}{Range of mean length (if `mean_len` present).}
 #'   \item{`HBF_min`, `HBF_max`}{Range of mean HBF (if `mean_hbf` present).}
 #'   \item{`lat_min`, `lat_max`}{Range of mean latitude (if `latitude` present).}
 #'   \item{`ymd_min`, `ymd_max`}{Date range of observations in the cluster.}
-#'   \item{`yft_n`}{Total yellowfin catch.}
-#'   \item{`total_n`}{Total catch across yft, bet, and alb.}
-#'   \item{`yft_catch`}{Yellowfin as percentage of total catch across all clusters.}
-#'   \item{`yft_frac`}{Yellowfin as percentage of total catch within the cluster.}
+#'   \item{`<species>_n`}{Total catch of the focal species.}
+#'   \item{`total_n`}{Total catch of `total_species`.}
+#'   \item{`<species>_catch`}{Percentage of the catch of the focal species taken
+#'     in the cluster.}
+#'   \item{`<species>_frac`}{Percentage of the focal species in the total catch
+#'     of the cluster.}
 #' }
 #'
 #' @examples
@@ -501,7 +545,10 @@ assignClusters <- function(df, centroids) {
 #'
 #' @family clustering utilities
 #' @export
-summaryClusters <- function(df) {
+summaryClusters <- function(df, species = "yft", total_species = NULL) {
+	sp_n  <- .catchCol(df, .checkSpecies(species))
+	tot_n <- if (is.null(total_species)) paste0(.speciesCodes(df), "_n") else
+		vapply(total_species, function(s) .catchCol(df, s), character(1), USE.NAMES = FALSE)
 	has_len <- "mean_len"  %in% names(df)
 	has_hbf <- "mean_hbf"  %in% names(df)
 	has_lat <- "latitude"  %in% names(df)
@@ -515,11 +562,10 @@ summaryClusters <- function(df) {
 	d_cluster <- df$cluster[first]      # keeps factor / integer class
 	d_ymd     <- df$ymd[first]          # keeps Date class
 
-	sums <- rowsum(as.matrix(df[, c("yft_n", "bet_n", "alb_n", "E")]),
-				   group = key, reorder = FALSE)
-	d_yft   <- sums[, "yft_n"]
-	d_tot   <- sums[, "yft_n"] + sums[, "bet_n"] + sums[, "alb_n"]
-	d_CPUE  <- sums[, "yft_n"] / sums[, "E"]
+	sums <- rowsum(as.matrix(df[, unique(c(sp_n, tot_n, "E"))]), group = key, reorder = FALSE)
+	d_sp    <- sums[, sp_n]
+	d_tot   <- rowSums(sums[, tot_n, drop = FALSE])
+	d_CPUE  <- sums[, sp_n] / sums[, "E"]
 
 	## Clusters in sorted order.
 	lev <- sort(unique(d_cluster))
@@ -534,7 +580,7 @@ summaryClusters <- function(df) {
 		CPUE_max = num(d_CPUE, max),
 		ymd_min  = dat(d_ymd, min),
 		ymd_max  = dat(d_ymd, max),
-		yft_n    = num(d_yft, sum),
+		sp_n     = num(d_sp, sum),
 		total_n  = num(d_tot, sum),
 		stringsAsFactors = FALSE)
 
@@ -571,40 +617,52 @@ summaryClusters <- function(df) {
 		result$lat_max <- unname(hi[match(lev, names(hi))])
 	}
 
-	result$yft_catch <- result$yft_n / sum(result$yft_n) * 100
-	result$yft_frac  <- result$yft_n / result$total_n * 100
+	result[[paste0(species, "_catch")]] <- result$sp_n / sum(result$sp_n) * 100
+	result[[paste0(species, "_frac")]]  <- result$sp_n / result$total_n * 100
+	names(result)[names(result) == "sp_n"] <- sp_n
 	result
 }
 
 
 ## Score used by orderClusters() to rank the clusters: one value per cluster
-## of `cl` (named by cluster, sorted). yft_w: total yellowfin catch in weight;
-## yft_frac: sum(yft_n) / sum(total_n).
+## of `cl` (named by cluster, sorted). `by` from .orderBy(): <species>_w, total
+## catch in weight; <species>_frac, sum(<species>_n) / sum(total_n).
 .orderScore <- function(df, cl, by) {
 	g <- factor(cl, levels = sort(unique(cl)))
-	switch(by,
-		   yft_frac = vapply(split(df$yft_n,   g), sum, numeric(1)) /
-			   vapply(split(df$total_n, g), sum, numeric(1)),
-		   yft_w    = vapply(split(df$yft_w,   g), sum, numeric(1), na.rm = TRUE),
-		   stop("Unknown ordering criterion '", by, "'"))
+	if (grepl("_frac$", by))
+		vapply(split(df[[sub("_frac$", "_n", by)]], g), sum, numeric(1)) /
+			vapply(split(df$total_n, g), sum, numeric(1))
+	else vapply(split(df[[by]], g), sum, numeric(1), na.rm = TRUE)
+}
+
+## Ordering criterion with its species, e.g. "w" and "alb" -> "alb_w". The full
+## form is accepted if it is the one of the species.
+.orderBy <- function(by, species) {
+	full <- paste0(species, "_", c("w", "frac"))
+	if (length(by) == 1 && by %in% c("w", "frac")) return(paste0(species, "_", by))
+	if (length(by) == 1 && by %in% full) return(by)
+	stop("Ordering criterion must be \"w\" (catch in weight) or \"frac\" (fraction of the catch) of species '",
+		 species, "', got '", paste(by, collapse = ", "), "'")
 }
 
 
-#' Reorder clusters by descending yellowfin catch or fraction
+#' Reorder clusters by descending catch or fraction of a species
 #'
 #' Renumbers cluster labels so that cluster 1 ranks highest on the chosen
-#' yellowfin criterion, cluster 2 second, and so on. Ensures consistent,
+#' criterion for the focal species, cluster 2 second, and so on. Ensures consistent,
 #' interpretable ordering across runs.
 #'
-#' @param df A dataframe with a `cluster` column, plus `yft_w` when
-#'   `by = "yft_w"`, or `yft_n` and `total_n` when `by = "yft_frac"`.
+#' @param df A dataframe with a `cluster` column, plus `<species>_w` when
+#'   `by = "w"`, or `<species>_n` and `total_n` when `by = "frac"`.
 #' @param by Ordering criterion, one of:
 #'   \describe{
-#'     \item{`"yft_w"`}{(default) total yellowfin catch in weight,
-#'       `sum(yft_w)` (missing values ignored).}
-#'     \item{`"yft_frac"`}{yellowfin fraction of the cluster's catch in
-#'       number, `sum(yft_n) / sum(total_n)`.}
+#'     \item{`"w"`}{(default) total catch of the species in weight,
+#'       `sum(<species>_w)` (missing values ignored).}
+#'     \item{`"frac"`}{fraction of the species in the cluster's catch in
+#'       number, `sum(<species>_n) / sum(total_n)`.}
 #'   }
+#'   The full name (e.g. `"yft_w"`) is also accepted, for the focal species.
+#' @param species Focal species. Default `"yft"`.
 #'
 #' @return The input dataframe with `cluster` replaced by a factor ordered
 #'   by the chosen criterion, descending. The original labels, in their new
@@ -615,15 +673,14 @@ summaryClusters <- function(df) {
 #' df <- data.frame(cluster = c(1, 1, 2, 3),
 #'                  yft_n = c(10, 5, 40, 2), total_n = c(20, 20, 50, 10),
 #'                  yft_w = c(1, 1, 3, 9))
-#' attr(orderClusters(df), "old_ids")                    # by yellowfin weight
-#' attr(orderClusters(df, by = "yft_frac"), "old_ids")   # by yellowfin fraction
+#' attr(orderClusters(df), "old_ids")                # by yellowfin weight
+#' attr(orderClusters(df, by = "frac"), "old_ids")   # by yellowfin fraction
 #'
 #' @family clustering utilities
 #' @export
-orderClusters <- function(df, by = c("yft_w", "yft_frac")) {
-	by   <- match.arg(by)
-	need <- switch(by, yft_frac = c("cluster", "yft_n", "total_n"),
-				   yft_w = c("cluster", "yft_w"))
+orderClusters <- function(df, by = "w", species = "yft") {
+	by   <- .orderBy(by, .checkSpecies(species))
+	need <- c("cluster", if (grepl("_frac$", by)) c(sub("_frac$", "_n", by), "total_n") else by)
 	missing_cols <- setdiff(need, names(df))
 	if (length(missing_cols) > 0)
 		stop("orderClusters(by = \"", by, "\"): missing column(s): ",
@@ -642,13 +699,13 @@ orderClusters <- function(df, by = c("yft_w", "yft_frac")) {
 #' Number of PCA components to retain from species count in a scenario
 #'
 #' Resolves `scenario` via [selectScenario()] and counts how many of the
-#' resulting columns are species-fraction variables (`yft_fraction`,
-#' `bet_fraction`, `alb_fraction`, `skj_fraction`, `oth_fraction`). Returns
+#' resulting columns are species fractions (`<species>_fraction`). Returns
 #' that count minus one, floored at `min_components`.
 #'
 #' @param scenario Character string, as passed to [selectScenario()].
 #' @param min_components Integer; minimum value returned regardless of the
 #'   species count. Default 2.
+#' @param tokens Additional tokens, as in [selectScenario()].
 #'
 #' @return Integer number of components to retain.
 #'
@@ -658,11 +715,8 @@ orderClusters <- function(df, by = c("yft_w", "yft_frac")) {
 #'
 #' @family clustering utilities
 #' @export
-nSpeciesComponents <- function(scenario, min_components = 2) {
-	species_cols <- c("yft_fraction", "bet_fraction", "alb_fraction",
-					  "skj_fraction", "oth_fraction")
-	resolved  <- selectScenario(scenario)
-	n_species <- length(intersect(resolved, species_cols))
+nSpeciesComponents <- function(scenario, min_components = 2, tokens = NULL) {
+	n_species <- length(grep("_fraction$", selectScenario(scenario, tokens)))
 	n_out     <- n_species - 1L
 	if (n_out < min_components) {
 		message("nSpeciesComponents(): n_species - 1 = ", n_out,
@@ -684,9 +738,14 @@ nSpeciesComponents <- function(scenario, min_components = 2) {
 #' `oth_fraction = (oth_n + skj_n) / total_n` and `total_n` includes `skj_n`.
 #' The `oth_n`, `skj_n` and `skj_fraction` columns are not modified.
 #'
-#' @param df A dataframe with `*_n` count columns for each species
-#'   (`yft_n`, `bet_n`, `alb_n`, `skj_n`, `oth_n`).
+#' Any species of the data can be used with `tokens`. A species that is also
+#' counted in `oth_n` must be removed from it first, otherwise its catch counts
+#' twice in scenarios that use both.
+#'
+#' @param df A dataframe with the count column `<species>_n` of each species of
+#'   the scenario (and `skj_n` for `sp`).
 #' @param scenario Character string, as passed to [selectScenario()].
+#' @param tokens Additional tokens, as in [selectScenario()].
 #'
 #' @return `df` with `total_n` and the scenario's `*_fraction` columns
 #'   recomputed.
@@ -695,14 +754,13 @@ nSpeciesComponents <- function(scenario, min_components = 2) {
 #' df <- data.frame(yft_n = 2, bet_n = 1, alb_n = 1, skj_n = 4, oth_n = 2)
 #' recalcSpeciesFractions(df, "yft_bet")
 #' recalcSpeciesFractions(df, "sp")   # skipjack counted with the others
+#' df$swo_n <- 2
+#' recalcSpeciesFractions(df, "yba_swo", tokens = list(swo = "swo_fraction"))
 #'
 #' @family clustering utilities
 #' @export
-recalcSpeciesFractions <- function(df, scenario) {
-	species_cols <- c("yft_fraction", "bet_fraction", "alb_fraction",
-					  "skj_fraction", "oth_fraction")
-	resolved  <- selectScenario(scenario)
-	frac_cols <- intersect(resolved, species_cols)
+recalcSpeciesFractions <- function(df, scenario, tokens = NULL) {
+	frac_cols <- grep("_fraction$", selectScenario(scenario, tokens), value = TRUE)
 	if (length(frac_cols) == 0) {
 		message("recalcSpeciesFractions(): no species tokens in scenario '",
 				scenario, "'; leaving fractions and total_n unchanged.")
@@ -711,8 +769,7 @@ recalcSpeciesFractions <- function(df, scenario) {
 	n_cols <- sub("_fraction$", "_n", frac_cols)
 
 	## sp scenarios: fold skj into oth for the fraction only.
-	tokens   <- strsplit(scenario, "_", fixed = TRUE)[[1]]
-	fold_skj <- "sp" %in% tokens && !("skj_fraction" %in% frac_cols)
+	fold_skj <- "sp" %in% strsplit(scenario, "_", fixed = TRUE)[[1]] && !("skj_fraction" %in% frac_cols)
 
 	need_n    <- if (fold_skj) c(n_cols, "skj_n") else n_cols
 	missing_n <- setdiff(need_n, names(df))

@@ -636,6 +636,9 @@ plotClusterVar <- function(data, variables, cluster, limits = NULL) {
 #'   [runClustering()]). `character(0)` uses every length. The sources used
 #'   are printed and written in the report.
 #' @param top_n Flags listed in the flag table; the others are summed.
+#' @param growth Growth parameters of the focal species, for the `"breakpoints"`
+#'   section: `c(Linf = , K = , t0 = )`. `NULL` (default): those saved by
+#'   [runClustering()], otherwise those of [growthParams()].
 #'
 #' @return The path of the PDF, invisibly.
 #'
@@ -657,7 +660,7 @@ clusterReport <- function(diagnostics, data = NULL,
 						  null_silhouette = FALSE, n_null = 100, share_threshold = 0.01, breakpoint_args = list(),
 						  dom_cell_size = 5, map_cell_size = 1, map_limits = NULL, map_per_fig = 6,
 						  var_limits = NULL, title = "Clustering diagnostics report",
-						  quiet = TRUE, len_exclude = NULL, top_n = 12) {
+						  quiet = TRUE, len_exclude = NULL, top_n = 12, growth = NULL) {
 	if (!requireNamespace("rmarkdown", quietly = TRUE))
 		stop("clusterReport() needs the 'rmarkdown' package.")
 	sections <- match.arg(sections, several.ok = TRUE)
@@ -681,6 +684,10 @@ clusterReport <- function(diagnostics, data = NULL,
 	len_exclude <- .checkLenExclude(data, .reportLenExclude(diagnostics, len_exclude))
 	len_sources <- .lenSourceText(data[fit_rows, , drop = FALSE], len_exclude)
 	message(len_sources)
+	species <- .diagSpecies(diagnostics)
+	if ("breakpoints" %in% sections) growth <- .diagGrowth(diagnostics, growth)
+	species_text <- .speciesText(species, growth)
+	warning(species_text, call. = FALSE)
 
 	.renderReport("cluster_report.Rmd", output_file, title, quiet, list(
 		diagnostics = diagnostics, data = data, scores = scores, fit_rows = fit_rows,
@@ -688,5 +695,6 @@ clusterReport <- function(diagnostics, data = NULL,
 		null_silhouette = null_silhouette, n_null = n_null, share_threshold = share_threshold,
 		var_limits = var_limits, breakpoint_args = breakpoint_args, dom_cell_size = dom_cell_size,
 		map_cell_size = map_cell_size, map_limits = map_limits, map_per_fig = map_per_fig,
-		len_exclude = len_exclude, len_sources = len_sources, top_n = top_n))
+		len_exclude = len_exclude, len_sources = len_sources, top_n = top_n,
+		species = species, growth = growth, species_text = species_text))
 }

@@ -4,25 +4,33 @@
 \alias{summaryClusters}
 \title{Summarise key statistics per cluster}
 \usage{
-summaryClusters(df)
+summaryClusters(df, species = "yft", total_species = NULL)
 }
 \arguments{
-\item{df}{A dataframe with at minimum columns \code{cluster}, \code{yft_n}, \code{bet_n},
-\code{alb_n}, \code{E}, and \code{ymd}. Optional columns \code{mean_len}, \code{mean_hbf}, and
+\item{df}{A dataframe with at minimum columns \code{cluster}, \code{E}, \code{ymd} and the
+catch in number of the species, \verb{<species>_n}. Optional columns \code{mean_len}, \code{mean_hbf}, and
 \code{latitude} are included in the summary when present.}
+
+\item{species}{Focal species. Default \code{"yft"}.}
+
+\item{total_species}{Species counted in the total catch. \code{NULL} (default)
+uses every \verb{<species>_n} column of the data.}
 }
 \value{
 A dataframe with one row per cluster containing:
 \describe{
-\item{\code{CPUE_min}, \code{CPUE_max}}{Range of daily mean CPUE (yft_n / E).}
+\item{\code{CPUE_min}, \code{CPUE_max}}{Range of daily mean CPUE of the focal species
+(\verb{<species>_n / E}).}
 \item{\code{len_min}, \code{len_max}}{Range of mean length (if \code{mean_len} present).}
 \item{\code{HBF_min}, \code{HBF_max}}{Range of mean HBF (if \code{mean_hbf} present).}
 \item{\code{lat_min}, \code{lat_max}}{Range of mean latitude (if \code{latitude} present).}
 \item{\code{ymd_min}, \code{ymd_max}}{Date range of observations in the cluster.}
-\item{\code{yft_n}}{Total yellowfin catch.}
-\item{\code{total_n}}{Total catch across yft, bet, and alb.}
-\item{\code{yft_catch}}{Yellowfin as percentage of total catch across all clusters.}
-\item{\code{yft_frac}}{Yellowfin as percentage of total catch within the cluster.}
+\item{\verb{<species>_n}}{Total catch of the focal species.}
+\item{\code{total_n}}{Total catch of \code{total_species}.}
+\item{\verb{<species>_catch}}{Percentage of the catch of the focal species taken
+in the cluster.}
+\item{\verb{<species>_frac}}{Percentage of the focal species in the total catch
+of the cluster.}
 }
 }
 \description{

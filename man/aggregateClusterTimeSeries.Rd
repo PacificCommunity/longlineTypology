@@ -9,11 +9,12 @@ aggregateClusterTimeSeries(
   use_imputed = FALSE,
   len_exclude = NULL,
   hbf_valid = "valid",
-  verbose = TRUE
+  verbose = TRUE,
+  species = NULL
 )
 }
 \arguments{
-\item{df}{Data frame with \code{cluster}, \code{ymd}, \code{yft_n}, \code{E}, \code{mean_len},
+\item{df}{Data frame with \code{cluster}, \code{ymd}, \verb{<species>_n}, \code{E}, \code{mean_len},
 \code{mean_hbf} columns, and optionally \code{len_source} and \code{hbf_outlier}.
 Missing \code{mean_len} / \code{mean_hbf} values are ignored.}
 
@@ -27,14 +28,19 @@ Default \code{FALSE}.}
 HBF (default \code{"valid"}). Rows with any other value are left out of
 \code{mean_hbf}.}
 
-\item{verbose}{Print the length sources used. Default \code{TRUE}.}
+\item{verbose}{Print the species and the length sources used. Default
+\code{TRUE}.}
+
+\item{species}{Focal species, whose catch gives the CPUE. \code{NULL} (default):
+the species attached by \code{\link[=breakpointData]{breakpointData()}}, otherwise \code{"yft"}.}
 }
 \value{
 A data frame with one row per (cluster, month) present in \code{df},
 columns \code{cluster}, \code{date} (the earliest date of the month in \code{df}),
 \code{CPUE}, \code{mean_len}, \code{mean_hbf}, and \code{n_len},
 \code{n_hbf} (number of rows behind each \code{mean_len} / \code{mean_hbf} value),
-sorted by cluster then date.
+sorted by cluster then date. Attribute \code{"species"} holds the focal
+species.
 }
 \description{
 Minimal, purpose-built aggregation for breakpoint analysis: catch per unit

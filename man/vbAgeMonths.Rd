@@ -4,13 +4,13 @@
 \alias{vbAgeMonths}
 \title{Age (months) at length from the von Bertalanffy growth curve}
 \usage{
-vbAgeMonths(len, Linf = 150.3, K = 0.442, t0 = -0.244)
+vbAgeMonths(len, growth)
 }
 \arguments{
 \item{len}{Numeric, fork length (cm).}
 
-\item{Linf, K, t0}{Growth parameters (cm, per year, years). Defaults:
-yellowfin, Farley et al. (2020).}
+\item{growth}{Growth parameters: the list of \code{\link[=growthParams]{growthParams()}}, or
+\code{c(Linf = , K = , t0 = )} in cm, per year and years.}
 }
 \value{
 Numeric, age in months; \code{NA} where \code{len >= Linf}.
@@ -21,20 +21,10 @@ Inverts the von Bertalanffy growth curve
 returns the age in months. Used as the cohort timescale of the breakpoint
 analysis.
 }
-\details{
-The default growth parameters are for yellowfin tuna in the western and
-central Pacific Ocean (Farley et al. 2020).
-}
 \examples{
-vbAgeMonths(c(80, 100, 120))
+vbAgeMonths(c(80, 100, 120), growthParams("yft"))
+vbAgeMonths(c(80, 100), c(Linf = 110, K = 0.4, t0 = -0.5))
 
-}
-\references{
-Farley, J., Krusic-Golub, K., Eveson, P., Clear, N.,
-Roupsard, F., Sanchez, C., Nicol, S. and Hampton, J. (2020). Age and
-growth of yellowfin and bigeye tuna in the western and central Pacific
-Ocean from otoliths. WCPFC-SC16-2020/SA-WP-02, Western and Central
-Pacific Fisheries Commission.
 }
 \seealso{
 Other breakpoint analysis:

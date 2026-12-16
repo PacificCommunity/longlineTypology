@@ -17,6 +17,7 @@ breakpointReport(
   title = "Breakpoint report",
   quiet = TRUE,
   len_exclude = NULL,
+  growth = NULL,
   ...
 )
 }
@@ -54,6 +55,9 @@ Default \code{FALSE}.}
 \code{"aggregated_allyear"}. \code{NULL} (default): those excluded from the
 clustering (\code{len_exclude} of \code{\link[=runClustering]{runClustering()}}). \code{character(0)} uses
 every length.}
+
+\item{growth}{Growth parameters of the focal species, \code{c(Linf = , K = , t0 = )}. \code{NULL} (default): those saved by \code{\link[=runClustering]{runClustering()}}, otherwise those
+of \code{\link[=growthParams]{growthParams()}}.}
 
 \item{...}{Settings of the analysis, passed to \code{\link[=breakpointContext]{breakpointContext()}}
 (e.g. \code{window}, \code{alpha}, \code{spatial_window}).}

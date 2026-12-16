@@ -4,11 +4,15 @@
 \alias{selectScenario}
 \title{Select variables for PCA clustering from a scenario string}
 \usage{
-selectScenario(scenario)
+selectScenario(scenario, tokens = NULL)
 }
 \arguments{
 \item{scenario}{Character string of underscore-separated tokens
 (e.g. \code{"yba_hbf"}, \code{"yft_lat_month"}).}
+
+\item{tokens}{Optional named list of additional tokens, e.g.
+\code{list(soak = "soak_time", swo = "swo_fraction")}. Names are made of
+letters, digits and dots, and cannot replace a token of the package.}
 }
 \value{
 A character vector of column names to extract from the data before
@@ -34,10 +38,21 @@ Available tokens:
 \item{Other}{\code{CPUE}, \code{flag}, \code{fleet}}
 }
 }
+\section{Adding variables}{
+\code{tokens} adds tokens for other columns of the data, without changing the
+package: a named list, each name being a new token and each value the
+column(s) it stands for. The columns must be numeric or logical (\code{FALSE}
+and \code{TRUE} count as 0 and 1); code categories as numbers first. Columns
+named \verb{<species>_fraction} are species fractions: they are computed from
+\verb{<species>_n} by \code{\link[=recalcSpeciesFractions]{recalcSpeciesFractions()}}, so any species of the data can
+be used.
+}
+
 \examples{
 selectScenario("yba_hbf")
 selectScenario("yft_lat_month")
 selectScenario("sp_hbf_lon_lat")
+selectScenario("sp_hbf_soak", tokens = list(soak = "soak_time"))
 
 }
 \seealso{

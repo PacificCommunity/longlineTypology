@@ -172,7 +172,7 @@ plotClusterShare(data[fit_rows, , drop = FALSE], cl_fit, cell_size = map_cell_si
 ```
 
 ```{r, results = "asis", eval = "maps" %in% sections}
-map_vars <- c(CPUE = "CPUE (yellowfin numbers / effort)", mean_len = "mean length",
+map_vars <- c(CPUE = paste0("CPUE (", toupper(species), " numbers / effort)"), mean_len = "mean length",
 			  mean_hbf = "mean hooks between floats")
 map_groups <- split(seq_len(k_num), ceiling(seq_len(k_num) / map_per_fig))
 map_rows <- data[fit_rows, , drop = FALSE]
@@ -188,7 +188,7 @@ for (v in names(map_vars)) {
 		h <- 0.8 + 3.6 * ceiling(length(g) / 2)
 		cat(knitr::knit_child(text = c(
 			sprintf("```{r, fig.height = %s}", h),
-			"plotClusterMap(map_rows, cl_fit, v, cell_size = map_cell_size, limits = map_limits[[v]], clusters = g, len_exclude = len_exclude)",
+			"plotClusterMap(map_rows, cl_fit, v, cell_size = map_cell_size, limits = map_limits[[v]], clusters = g, len_exclude = len_exclude, species = species)",
 			"```"), envir = environment(), quiet = TRUE), sep = "\n")
 	}
 }
@@ -198,7 +198,8 @@ for (v in names(map_vars)) {
 cat("\n\n## Breakpoints\n\n")
 bpd_k <- breakpointData(diagnostics, k, data, len_exclude = len_exclude, verbose = FALSE)
 bts_k <- aggregateClusterTimeSeries(bpd_k, verbose = FALSE)
-bbp_k <- do.call(analyseClusterBreakpoints, c(list(ts = bts_k, df = bpd_k), breakpoint_args))
+bbp_k <- do.call(analyseClusterBreakpoints, c(list(ts = bts_k, df = bpd_k, species = species, growth = growth),
+											 breakpoint_args))
 cat("Monthly series of each cluster, fit years (", fit_lab, "), rows with a valid HBF only for HBF. ", len_sources, " ",
 	"Shaded: changes found by `analyseClusterBreakpoints()`, coloured by label (black: marked common). ",
 	nrow(bbp_k), " change(s) found. The plots and tables behind each change, and how to read them, ",

@@ -30,11 +30,13 @@ Default \code{FALSE}.}
 clustering (\code{len_exclude} of \code{\link[=runClustering]{runClustering()}}). \code{character(0)} uses
 every length.}
 
-\item{verbose}{Print the length sources used. Default \code{TRUE}.}
+\item{verbose}{Print the length sources used, and warn about what the data
+must be for the focal species. Default \code{TRUE}.}
 }
 \value{
 A data frame: the fit-year rows with \code{cluster}, \code{date} and \code{year}.
-Attribute \code{"len_sources"} describes the length sources used.
+Attribute \code{"len_sources"} describes the length sources used, and
+\code{"species"} is the focal species of the clustering.
 }
 \description{
 Rebuilds the clustered data (\code{\link[=clusterData]{clusterData()}}), keeps the rows of the fit

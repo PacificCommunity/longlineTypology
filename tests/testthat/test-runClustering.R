@@ -30,8 +30,8 @@ test_that("prepareClusterData() drops rows with a missing hbf_outlier", {
 
 test_that("runClustering() prints the length sources and saves the excluded ones", {
 	m <- mockLonglineData()
-	expect_message(quickRun(m, "sp_hbf_latabs"), "Length data: not used")
-	expect_message(d <- quickRun(m, "sp_len", len_exclude = "aggregated_allyear"),
+	expect_message(suppressWarnings(quickRun(m, "sp_hbf_latabs")), "Length data: not used")
+	expect_message(d <- suppressWarnings(quickRun(m, "sp_len", len_exclude = "aggregated_allyear")),
 				   "Length data used .*operational_real.*Excluded: aggregated_allyear")
 	expect_identical(d$settings$len_exclude, "aggregated_allyear")
 	dat <- clusterData(d, m)                       # reloads the same rows

@@ -8,3 +8,8 @@ inst/doc
 .*.sw?
 R/figs/
 dev/
+/*.diff
+/*.pdf
+/*.RDS
+/mock*_outputs/
+/outputs/

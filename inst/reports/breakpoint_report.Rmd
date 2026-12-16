@@ -21,7 +21,8 @@ header-includes:
 ```{r setup, include = FALSE}
 ## Rendered by breakpointReport(), which puts these objects in the rendering
 ## environment: diagnostics, k, bp_data, ts, ctx, bp, card_rows, cards,
-## include_common, manual, detail, top_n, len_sources, failed.
+## include_common, manual, detail, top_n, len_sources, failed,
+## species, species_text.
 knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE,
 					  fig.width = 7, fig.height = 4)
 library(longlineTypology)
@@ -42,6 +43,8 @@ lab_or_common <- function(b) ifelse(b$common, paste0(b$label, " (common)"), b$la
 ```
 
 Scenario **`r diagnostics$scenario`**, K = **`r k`** clusters, numbered by `clusterLabels()`. Rows of the fit years (`r fit_lab`): `r format(nrow(bp_data), big.mark = " ")`. Data: `r if (is.null(diagnostics$data_path)) "given as a data frame" else paste0("\x60", basename(diagnostics$data_path), "\x60")`. Package version `r as.character(utils::packageVersion("longlineTypology"))`; settings in Appendix B. `r len_sources`
+
+`r gsub("_", "\\\\_", species_text)`
 
 ```{r failed, results = "asis", eval = !is.null(failed)}
 say("**Detector failed on ", nrow(failed), " series, which were not analysed:** ",
@@ -75,11 +78,11 @@ The report shows what the breakpoint analysis measured and which rules gave each
 
 ## What the analysis looks for
 
-Each cluster has three monthly series: CPUE (`sum(yft_n) / sum(E)` over the rows of the month), mean length and mean hooks between floats (HBF). Lengths of the excluded sources and HBF values that were not reported are left out. The analysis looks, in each series, for a lasting change of level, and then describes it: how large it is, how fast it happened, and whether the fleet making up the cluster changed at the same time.
+Each cluster has three monthly series: CPUE (`r paste0("\x60sum(", species, "_n) / sum(E)\x60")` over the rows of the month), mean length and mean hooks between floats (HBF). Lengths of the excluded sources and HBF values that were not reported are left out. The analysis looks, in each series, for a lasting change of level, and then describes it: how large it is, how fast it happened, and whether the fleet making up the cluster changed at the same time.
 
 Speeds are compared with a reference timescale **T~c~**, in months:
 
-- for CPUE and length, the age of fish at the mean length caught in the cluster, from a von Bertalanffy growth curve (about 3 years for yellowfin). Changes driven by the fish population (growth, a strong year class passing through the catch) take about this long;
+- for CPUE and length, the age of fish at the mean length caught in the cluster, from a von Bertalanffy growth curve. Changes driven by the fish population (growth, a strong year class passing through the catch) take about this long;
 - for HBF, 12 months.
 
 A change faster than T~c~ is called *abrupt*, a slower one *gradual*.
@@ -223,7 +226,7 @@ print(kab(cbind(year = yrs, as.data.frame.matrix(t2)), caption = "Rows per year 
 cat("\n\n")
 per_year <- data.frame(year = yrs, rows = as.numeric(table(factor(bp_data$year, yrs))))
 by_y <- split(bp_data, factor(bp_data$year, yrs))
-for (v in VARS) per_year[[v]] <- signif(vapply(by_y, function(x) longlineTypology:::.bpValue(x, v), numeric(1)), 3)
+for (v in VARS) per_year[[v]] <- signif(vapply(by_y, function(x) longlineTypology:::.bpValue(x, v, species), numeric(1)), 3)
 if ("len_source" %in% names(bp_data)) {
 	ls <- prop.table(table(factor(bp_data$year, yrs), bp_data$len_source), 1)
 	for (j in colnames(ls)) per_year[[paste0("len: ", j)]] <- round(ls[, j], 2)
@@ -244,7 +247,7 @@ print(kab(per_year, caption = paste("All clusters pooled, per year: rows, values
 
 **Candidates.** `EnvCpt::envcpt()` fits 8 models to the whole series: constant mean or linear trend, independent or AR(1) noise, with or without change points (placed by PELT, at least 12 months apart). The model with the lowest AIC is kept; its change points, if any, are the candidates. AR(1) models describe runs of months above or below the mean without any change, which keeps false alarms low but can also absorb a real change that later recovers.
 
-**Local test and timing.** Each candidate is refitted on `r s$window` months each side with three models: a straight line (no change), the line plus a change spread over d months (ramp, d from 1 to 96, start within about a year of the candidate), and the line plus a decaying pulse. The best ramp gives the start, the duration `d_hat` and the size. The change is kept if the ramp or the pulse fits better than no change at p < `r s$alpha`, with the sample size corrected for autocorrelation. [d~lo~, d~hi~] is the range of durations that fit almost as well as the best one (95 % profile interval). When two changes overlap (within 6 months), the stronger is kept. T~c~ is the median von Bertalanffy age at the mean length within 12 months of the candidate (L~inf~ = `r s$Linf` cm, K = `r s$K` per year, t~0~ = `r s$t0` years; yellowfin, Farley et al. 2020), or `r s$hbf_abrupt_months` months for HBF.
+**Local test and timing.** Each candidate is refitted on `r s$window` months each side with three models: a straight line (no change), the line plus a change spread over d months (ramp, d from 1 to 96, start within about a year of the candidate), and the line plus a decaying pulse. The best ramp gives the start, the duration `d_hat` and the size. The change is kept if the ramp or the pulse fits better than no change at p < `r s$alpha`, with the sample size corrected for autocorrelation. [d~lo~, d~hi~] is the range of durations that fit almost as well as the best one (95 % profile interval). When two changes overlap (within 6 months), the stronger is kept. T~c~ is the median von Bertalanffy age at the mean length within 12 months of the candidate (L~inf~ = `r s$growth$Linf` cm, K = `r s$growth$K` per year, t~0~ = `r s$growth$t0` years; `r species`, `r s$growth$reference`), or `r s$hbf_abrupt_months` months for HBF.
 
 **Flag mix and positions.** The `r s$spatial_window` months before the start are compared with the `r s$spatial_window` months after the end. `comp_change` is the total-variation distance between the flag shares of the two windows. `reloc_km` is the shift of the mean position of each flag with at least 5 rows in both windows (great-circle distance), averaged with weights min(rows before, rows after). Both statistics are recomputed with the same windows at every position of the cluster's history (every 3 months); p = (1 + positions with a value at least as large) / (1 + positions). Composition is tested first.
 
@@ -257,8 +260,9 @@ print(kab(per_year, caption = paste("All clusters pooled, per year: rows, values
 ```{r settings, results = "asis"}
 defaults <- formals(breakpointContext)
 rows <- lapply(names(s), function(nm) {
-	val <- s[[nm]]; def <- if (nm %in% names(defaults)) eval(defaults[[nm]]) else NULL
-	data.frame(setting = nm, value = paste(format(val), collapse = ", "),
+	val <- s[[nm]]
+	def <- if (nm %in% setdiff(names(defaults), c("species", "growth"))) eval(defaults[[nm]]) else NULL
+	data.frame(setting = nm, value = paste(unlist(val), collapse = ", "),
 			   default = if (is.null(def)) "" else if (identical(val, def)) "yes" else "no")
 })
 print(kab(do.call(rbind, rows), caption = "Settings of breakpointContext() used for this report."))
@@ -278,5 +282,3 @@ From simulations on mock data with the noise level, autocorrelation, seasonality
 - Changes within about 2 years of either end of a series cannot be characterised.
 - A cluster with fewer than about 78 + d months of data cannot reach p~comp~ or p~reloc~ < 0.05.
 - A change of vessels within the same flag is invisible to the flag-mix and mirror tests.
-
-**Reference.** Farley, J., Krusic-Golub, K., Eveson, P., Clear, N., Roupsard, F., Sanchez, C., Nicol, S. and Hampton, J. (2020). Age and growth of yellowfin and bigeye tuna in the western and central Pacific Ocean from otoliths. WCPFC-SC16-2020/SA-WP-02.

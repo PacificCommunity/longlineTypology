@@ -4,7 +4,7 @@
 \alias{prepareClusterData}
 \title{Prepare a dataset for clustering}
 \usage{
-prepareClusterData(data, scenario, len_exclude = NULL)
+prepareClusterData(data, scenario, len_exclude = NULL, tokens = NULL)
 }
 \arguments{
 \item{data}{A data frame in the \code{seafisheries} output format.}
@@ -14,6 +14,8 @@ prepareClusterData(data, scenario, len_exclude = NULL)
 \item{len_exclude}{Values of \code{len_source} whose lengths are not used, e.g.
 \code{"aggregated_allyear"}. \code{NULL} (default) uses every length that is not
 missing. Only acts on scenarios that use length.}
+
+\item{tokens}{Additional tokens, as in \code{\link[=selectScenario]{selectScenario()}}.}
 }
 \value{
 \code{data} with the fractions recomputed and the invalid rows
@@ -28,7 +30,9 @@ clustering and the diagnostics use exactly the same rows:
 (\code{\link[=recalcSpeciesFractions]{recalcSpeciesFractions()}});
 \item if the scenario uses HBF, keep rows with \code{hbf_outlier == "valid"};
 \item if the scenario uses length, drop rows without a length, and rows
-whose \code{len_source} is in \code{len_exclude}.
+whose \code{len_source} is in \code{len_exclude};
+\item convert the logical columns of \code{tokens} to 0 and 1, and drop the rows
+where a column of \code{tokens} is missing.
 }
 Running it on data it already prepared returns the same rows.
 }

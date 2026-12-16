@@ -68,7 +68,9 @@
 #'     ([recalcSpeciesFractions()]);
 #'   \item if the scenario uses HBF, keep rows with `hbf_outlier == "valid"`;
 #'   \item if the scenario uses length, drop rows without a length, and rows
-#'     whose `len_source` is in `len_exclude`.
+#'     whose `len_source` is in `len_exclude`;
+#'   \item convert the logical columns of `tokens` to 0 and 1, and drop the rows
+#'     where a column of `tokens` is missing.
 #' }
 #' Running it on data it already prepared returns the same rows.
 #'
@@ -77,6 +79,7 @@
 #' @param len_exclude Values of `len_source` whose lengths are not used, e.g.
 #'   `"aggregated_allyear"`. `NULL` (default) uses every length that is not
 #'   missing. Only acts on scenarios that use length.
+#' @param tokens Additional tokens, as in [selectScenario()].
 #'
 #' @return `data` with the fractions recomputed and the invalid rows
 #'   removed. Rows with missing values in the clustering variables are not
@@ -90,9 +93,9 @@
 #'
 #' @family clustering pipeline
 #' @export
-prepareClusterData <- function(data, scenario, len_exclude = NULL) {
-	data <- recalcSpeciesFractions(as.data.frame(data), scenario)
-	vars <- selectScenario(scenario)
+prepareClusterData <- function(data, scenario, len_exclude = NULL, tokens = NULL) {
+	data <- recalcSpeciesFractions(as.data.frame(data), scenario, tokens)
+	vars <- selectScenario(scenario, tokens)
 	if (any(c("mean_hbf", "hbf_cat") %in% vars)) {
 		if (!"hbf_outlier" %in% names(data))
 			stop("Scenario '", scenario, "' uses HBF: data needs a column 'hbf_outlier'")
@@ -106,6 +109,18 @@ prepareClusterData <- function(data, scenario, len_exclude = NULL) {
 		keep <- stats::complete.cases(data[, len_vars, drop = FALSE])
 		if (length(len_exclude)) keep <- keep & !data$len_source %in% len_exclude
 		data <- data[keep, , drop = FALSE]
+	}
+	extra <- .tokenCols(scenario, tokens)
+	if (length(extra)) {
+		miss <- setdiff(extra, names(data))
+		if (length(miss)) stop("tokens: data is missing column(s): ", paste(miss, collapse = ", "))
+		lgl <- extra[vapply(data[extra], is.logical, logical(1))]
+		data[lgl] <- lapply(data[lgl], as.integer)
+		bad <- extra[!vapply(data[extra], is.numeric, logical(1))]
+		if (length(bad))
+			stop("tokens: column(s) not numeric: ", paste(bad, collapse = ", "),
+				 ". Code categories as numbers, e.g. one 0/1 column per category.")
+		data <- data[stats::complete.cases(data[extra]), , drop = FALSE]
 	}
 	rownames(data) <- NULL
 	data
@@ -138,6 +153,18 @@ prepareClusterData <- function(data, scenario, len_exclude = NULL) {
 #'   checksum are stored in the diagnostics, so [clusterData()] and
 #'   [clusterReport()] can reload the data without being given it.
 #' @param scenario Scenario string, as passed to [selectScenario()].
+#' @param species Focal species, a code such as `"yft"` (default): its catch in
+#'   number `<species>_n` gives the CPUE and the weights of the mean length
+#'   maps, and its catch in weight `<species>_w` the order of the clusters. It
+#'   is saved and used by the reports. `mean_len` must be the length of this
+#'   species. The variables of the clustering are set by `scenario`, not by
+#'   `species`.
+#' @param growth Growth parameters of the focal species, used by the breakpoint
+#'   analysis only: `c(Linf = , K = , t0 = )`. `NULL` (default) uses
+#'   [growthParams()] when it has the species.
+#' @param tokens Additional scenario tokens for other columns of the data, as
+#'   in [selectScenario()], e.g. `list(soak = "soak_time")`. Saved in the
+#'   diagnostics.
 #' @param outdir Folder where `cluster_diagnostics.RDS` is written (created
 #'   if needed). `NULL` (default) writes nothing.
 #' @param n_pc Number of principal components kept (default 4), reduced to
@@ -160,13 +187,15 @@ prepareClusterData <- function(data, scenario, len_exclude = NULL) {
 #' @param iter_max,nstart Passed to [stats::kmeans()].
 #' @param B Reference datasets per gap statistic replicate.
 #' @param ncores Cores of the gap statistic (Unix only).
-#' @param order_by Criterion of [orderClusters()], or `NULL` to keep the
+#' @param order_by Criterion of [orderClusters()] for the focal species (`"w"`,
+#'   catch in weight, by default, or `"frac"`), or `NULL` to keep the
 #'   kmeans labels. The ordering is computed on all rows (not only the fit
 #'   years) and saved as `cluster_reorder`: one `data.frame(old, new, <order_by>)`
 #'   per K, the last column holding the value used to rank each cluster, and
 #'   the criterion as `cluster_order_by`. Read it with [clusterLabels()].
 #' @param seed Seed of the run (the caller's RNG state is restored).
-#' @param verbose Print progress messages, including the length sources used.
+#' @param verbose Print progress messages, including the length sources used, and
+#'   warn about what the data must be for the focal species.
 #'
 #' @return The diagnostics list (invisibly when `outdir` is given). Besides
 #'   the fitted objects, it holds the run settings (`settings`), the data
@@ -190,12 +219,18 @@ runClustering <- function(data, scenario, outdir = NULL,
 						  pca_variance_threshold = 0.7, len_exclude = NULL, fit_years = c(1990, 2022),
 						  sample_no = 20000, kmeans_set = 15, max_k = 20,
 						  iter_max = 1e6, nstart = 10, B = 25, ncores = 1,
-						  order_by = "yft_w", seed = 123, verbose = TRUE) {
+						  order_by = "w", seed = 123, verbose = TRUE,
+						  species = "yft", growth = NULL, tokens = NULL) {
 	default_pc <- missing(n_pc)
 	if (default_pc && !missing(pca_method)) n_pc <- 0
 	pca_method <- match.arg(pca_method)
 	say <- function(...) if (verbose) message(...)
-	settings <- list(scenario = scenario, n_pc = n_pc, pca_method = pca_method,
+	species <- .checkSpecies(species)
+	tokens  <- .checkTokens(tokens)
+	if (is.null(growth) && species %in% .GROWTH$species) growth <- growthParams(species)
+	if (!is.null(growth)) growth <- .checkGrowth(growth)
+	if (!is.null(order_by)) order_by <- .orderBy(order_by, species)
+	settings <- list(scenario = scenario, species = species, n_pc = n_pc, pca_method = pca_method,
 					 pca_variance_threshold = pca_variance_threshold,
 					 len_exclude = as.character(len_exclude),
 					 fit_years = fit_years, sample_no = sample_no,
@@ -203,13 +238,18 @@ runClustering <- function(data, scenario, outdir = NULL,
 					 nstart = nstart, B = B, order_by = order_by, seed = seed)
 
 	input <- .readClusterInput(data)
-	df    <- prepareClusterData(input$df, scenario, len_exclude)
-	vars  <- selectScenario(scenario)
-	miss  <- setdiff(c(vars, "ymd"), names(df))
+	df    <- prepareClusterData(input$df, scenario, len_exclude, tokens)
+	vars  <- selectScenario(scenario, tokens)
+	order_cols <- if (!is.null(order_by)) sub("_frac$", "_n", order_by)
+	miss  <- setdiff(c(vars, "ymd", paste0(species, "_n"), order_cols), names(df))
 	if (length(miss)) stop("data is missing column(s): ", paste(miss, collapse = ", "))
 	say("Variables: ", paste(vars, collapse = ", "), "; ", nrow(df), " valid rows")
 	say(if (any(c("mean_len", "sd_len") %in% vars)) .lenSourceText(input$df, len_exclude) else
 		"Length data: not used by this scenario.")
+	extra <- .tokenCols(scenario, tokens)
+	for (v in extra) say("Added variable ", v, ": ", sum(is.na(input$df[[v]])), " of ", nrow(input$df),
+						 " rows without a value, left out.")
+	if (verbose) warning(.speciesText(species, growth), call. = FALSE)
 
 	## Fit rows, scaling and PCA
 	yrs     <- as.integer(format(df$ymd, "%Y"))
@@ -233,10 +273,11 @@ runClustering <- function(data, scenario, outdir = NULL,
 		}
 		pca_res$no_var <- as.integer(n_pc)
 	} else if (pca_method == "n_components") {
-		pca_res$no_var <- nSpeciesComponents(scenario, min_components = 2)
+		pca_res$no_var <- nSpeciesComponents(scenario, min_components = 2, tokens = tokens)
 	}
 	n_comp <- pca_res$no_var
-	say("PCA: ", n_comp, " of ", max_pc, " components kept")
+	say("PCA: ", n_comp, " of ", max_pc, " components kept, ",
+		round(100 * sum(pca_res$sdev[seq_len(n_comp)]^2) / sum(pca_res$sdev^2)), "% of the variance")
 
 	pca_full <- stats::predict(pca_res, newdata = pca_scaled)[, seq_len(n_comp), drop = FALSE]
 	bad <- !stats::complete.cases(pca_full)
@@ -283,7 +324,7 @@ runClustering <- function(data, scenario, outdir = NULL,
 																 new = seq_len(k))
 			} else {
 				old_ids <- attr(orderClusters(cbind(df[, setdiff(names(df), "cluster"), drop = FALSE],
-													cluster = raw), by = order_by), "old_ids")
+													cluster = raw), by = order_by, species = species), "old_ids")
 				ro <- data.frame(old = old_ids, new = seq_along(old_ids))
 				ro[[order_by]] <- .orderScore(df, raw, order_by)[as.character(old_ids)]
 				cluster_reorder[[as.character(k)]] <- ro
@@ -297,7 +338,8 @@ runClustering <- function(data, scenario, outdir = NULL,
 
 	pca_res$x <- NULL   # rebuilt from the data with pcaScores()
 	diagnostics <- c(list(
-		scenario = scenario, pca_method = pca_method,
+		scenario = scenario, species = species, growth = growth, tokens = tokens,
+		pca_method = pca_method,
 		pca_variance_threshold = if (pca_method == "threshold") pca_variance_threshold else NA,
 		pca_select = vars, n_components = n_comp, n_pc_requested = settings$n_pc,
 		n_pc_available = max_pc,
@@ -332,7 +374,8 @@ runClustering <- function(data, scenario, outdir = NULL,
 #'   `diagnostics$data_path`, and warns if its checksum changed since the
 #'   clustering.
 #'
-#' @return The prepared data frame. Stops if its number of rows differs from
+#' @return The prepared data frame, with the focal species of the clustering in
+#'   attribute `"species"`. Stops if its number of rows differs from
 #'   the clustering's.
 #'
 #' @examples
@@ -360,9 +403,10 @@ clusterData <- function(diagnostics, data = NULL) {
 		warning("The data file changed since the clustering (different MD5 checksum): ",
 				input$path)
 	scenario <- diagnostics$scenario
-	df <- prepareClusterData(input$df, scenario, .clusteringLenExclude(diagnostics))
+	df <- prepareClusterData(input$df, scenario, .clusteringLenExclude(diagnostics), diagnostics$tokens)
 	if (nrow(df) != nrow(diagnostics$cluster_k))
 		stop("The prepared data have ", nrow(df), " rows; the clustering had ",
 			 nrow(diagnostics$cluster_k), ". This is not the clustered dataset.")
+	attr(df, "species") <- .diagSpecies(diagnostics)
 	df
 }

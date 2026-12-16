@@ -25,7 +25,8 @@ clusterReport(
   title = "Clustering diagnostics report",
   quiet = TRUE,
   len_exclude = NULL,
-  top_n = 12
+  top_n = 12,
+  growth = NULL
 )
 }
 \arguments{
@@ -82,6 +83,10 @@ the tables, the mean length maps and the mean length series. \code{NULL}
 are printed and written in the report.}
 
 \item{top_n}{Flags listed in the flag table; the others are summed.}
+
+\item{growth}{Growth parameters of the focal species, for the \code{"breakpoints"}
+section: \code{c(Linf = , K = , t0 = )}. \code{NULL} (default): those saved by
+\code{\link[=runClustering]{runClustering()}}, otherwise those of \code{\link[=growthParams]{growthParams()}}.}
 }
 \value{
 The path of the PDF, invisibly.
