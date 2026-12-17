@@ -51,10 +51,9 @@ Default \code{FALSE}.}
 
 \item{quiet}{Passed to \code{\link[rmarkdown:render]{rmarkdown::render()}}.}
 
-\item{len_exclude}{Values of \code{len_source} whose lengths are not used, e.g.
-\code{"aggregated_allyear"}. \code{NULL} (default): those excluded from the
-clustering (\code{len_exclude} of \code{\link[=runClustering]{runClustering()}}). \code{character(0)} uses
-every length.}
+\item{len_exclude}{Other values of \code{len_source} whose lengths are not used,
+e.g. \code{"aggregated_allyear"}. \code{NULL} (default): those excluded from the
+clustering (\code{len_exclude} of \code{\link[=runClustering]{runClustering()}}). \code{character(0)}: none.}
 
 \item{growth}{Growth parameters of the focal species, \code{c(Linf = , K = , t0 = )}. \code{NULL} (default): those saved by \code{\link[=runClustering]{runClustering()}}, otherwise those
 of \code{\link[=growthParams]{growthParams()}}.}

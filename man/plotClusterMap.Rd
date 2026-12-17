@@ -47,8 +47,9 @@ one scale.}
 \item{xlim, ylim}{Map extent (longitude 0-360, latitude). \code{NULL}: extent of
 the cells.}
 
-\item{len_exclude}{Values of \code{len_source} whose lengths are left out of
-the mean length maps. \code{NULL} (default) uses every length.}
+\item{len_exclude}{Other values of \code{len_source} whose lengths are left out
+of the mean length maps, in addition to \code{"imputed"}. Default \code{NULL}
+(none).}
 
 \item{species}{Focal species. \code{NULL} (default): the species attached to
 \code{data} by \code{\link[=clusterData]{clusterData()}}, otherwise \code{"yft"}.}
@@ -66,7 +67,7 @@ each band.
 \details{
 Values per cell: CPUE = \verb{sum(<species>_n) / sum(E)} (all rows); mean length
 weighted by \verb{<species>_n} (rows with a length and catch of the species, sources in
-\code{len_exclude} left out); mean HBF = row mean (valid HBF only when
+\code{len_exclude} and imputed lengths left out); mean HBF = row mean (valid HBF only when
 \code{hbf_outlier} is present).
 }
 \examples{

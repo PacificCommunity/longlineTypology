@@ -630,11 +630,11 @@ plotClusterVar <- function(data, variables, cluster, limits = NULL) {
 #' @param var_limits Passed to [plotClusterVar()] as `limits`.
 #' @param title Title of the report.
 #' @param quiet Passed to [rmarkdown::render()].
-#' @param len_exclude Values of `len_source` whose lengths are left out of
-#'   the tables, the mean length maps and the mean length series. `NULL`
+#' @param len_exclude Other values of `len_source` whose lengths are left out
+#'   of the tables, the mean length maps and the mean length series. `NULL`
 #'   (default): those excluded from the clustering (`len_exclude` of
-#'   [runClustering()]). `character(0)` uses every length. The sources used
-#'   are printed and written in the report.
+#'   [runClustering()]). `character(0)`: none. Lengths labelled `"imputed"`
+#'   are never used. The sources used are printed and written in the report.
 #' @param top_n Flags listed in the flag table; the others are summed.
 #' @param growth Growth parameters of the focal species, for the `"breakpoints"`
 #'   section: `c(Linf = , K = , t0 = )`. `NULL` (default): those saved by

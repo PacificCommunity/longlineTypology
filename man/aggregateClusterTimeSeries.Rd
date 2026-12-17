@@ -18,11 +18,12 @@ aggregateClusterTimeSeries(
 \code{mean_hbf} columns, and optionally \code{len_source} and \code{hbf_outlier}.
 Missing \code{mean_len} / \code{mean_hbf} values are ignored.}
 
-\item{use_imputed}{Use every HBF value, whatever its \code{hbf_outlier}.
-Default \code{FALSE}.}
+\item{use_imputed}{Also use the imputed values: lengths labelled
+\code{"imputed"}, and every HBF value whatever its \code{hbf_outlier}. Default
+\code{FALSE}.}
 
-\item{len_exclude}{Values of \code{len_source} whose lengths are left out, e.g.
-\code{"aggregated_allyear"}. \code{NULL} (default) uses every length.}
+\item{len_exclude}{Other values of \code{len_source} whose lengths are left out,
+e.g. \code{"aggregated_allyear"}. Default \code{NULL} (none).}
 
 \item{hbf_valid}{Character, values of \code{hbf_outlier} marking a reported
 HBF (default \code{"valid"}). Rows with any other value are left out of
@@ -50,12 +51,13 @@ are pooled. Not a general-purpose cluster summary: see
 \code{\link[=summaryClusters]{summaryClusters()}} for per-cluster (not per-month) statistics.
 }
 \details{
-Missing lengths are ignored. Lengths from the sources listed in
-\code{len_exclude} and HBF values that were not reported (\code{hbf_outlier}) are
-set to \code{NA} before averaging, whatever the clustering scenario, so each
-monthly value rests on the remaining rows only. A (cluster, month) with
+Missing lengths are ignored. Lengths labelled \code{"imputed"} in \code{len_source}
+or from the sources listed in \code{len_exclude}, and HBF values that were not
+reported (\code{hbf_outlier}), are set to \code{NA} before averaging, whatever the
+clustering scenario, so each monthly value rests on the remaining rows only. A (cluster, month) with
 no remaining row gets \code{NA}, which the breakpoint analysis drops. CPUE is
-not affected. If \code{hbf_outlier} is absent, every HBF value is used.
+not affected. If \code{len_source} or \code{hbf_outlier} is absent, every value of
+that variable is used.
 }
 \examples{
 mock <- mockLonglineData()

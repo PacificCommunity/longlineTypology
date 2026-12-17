@@ -4,6 +4,30 @@ quickRun <- function(data, scenario, ...) {
 	runClustering(data, scenario, sample_no = 100, kmeans_set = 2, max_k = 6, B = 5, nstart = 3, ...)
 }
 
+test_that("imputed lengths are never used", {
+	m <- mockLonglineData()
+	imp <- m$len_source %in% "aggregated_allyear"
+	m$len_source[imp] <- "imputed"
+	expect_false("imputed" %in% prepareClusterData(m, "sp_len")$len_source)
+	expect_false("imputed" %in% prepareClusterData(m, "sp_len", len_exclude = "aggregated_year")$len_source)
+	expect_identical(quickRun(m, "sp_len", verbose = FALSE)$settings$len_exclude, "imputed")
+
+	## scenario without length: rows kept, lengths left out of the diagnostics
+	d <- quickRun(m, "sp_hbf_latabs", verbose = FALSE)
+	k <- names(d$kmeans_full)[1]
+	for (saved in list("imputed", character(0), NULL)) {  # NULL: files without this setting
+		d$settings["len_exclude"] <- list(saved)
+		bd <- breakpointData(d, k, m, verbose = FALSE)
+		expect_true("imputed" %in% bd$len_source)
+		expect_true(all(is.na(bd$mean_len[bd$len_source %in% "imputed"])))
+	}
+	bd <- breakpointData(d, k, m, use_imputed = TRUE, verbose = FALSE)
+	expect_false(anyNA(bd$mean_len[bd$len_source %in% "imputed"]))
+
+	cl <- rep(1L, nrow(m))
+	expect_equal(clusterTable(m, cl)$len_median, stats::median(m$mean_len[!imp], na.rm = TRUE))
+})
+
 test_that("prepareClusterData() drops missing lengths only, and the excluded sources", {
 	m   <- mockLonglineData()
 	all <- prepareClusterData(m, "sp_len")
@@ -42,7 +66,7 @@ test_that("runClustering() prints the length sources and saves the excluded ones
 test_that("clusterData() keeps the row filter of files saved before len_exclude", {
 	m <- mockLonglineData()
 	m$len_source[m$len_source %in% "aggregated_allyear"] <- "imputed"
-	d <- quickRun(m, "sp_len", len_exclude = "imputed", verbose = FALSE)
+	d <- quickRun(m, "sp_len", verbose = FALSE)
 	d$settings$len_exclude <- NULL                 # as saved by earlier versions
 	expect_equal(nrow(clusterData(d, m)), nrow(d$cluster_k))
 	expect_false("imputed" %in% clusterData(d, m)$len_source)

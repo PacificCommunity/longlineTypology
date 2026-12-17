@@ -9,7 +9,8 @@ clusterTable(data, cluster)
 \arguments{
 \item{data}{A data frame with the column \code{E} (effort), and optionally
 \verb{<species>_n}, \code{ymd}, \code{mean_hbf}, \code{mean_len} and \code{latitude}. Only rows
-with \code{hbf_outlier == "valid"} count for HBF, when that column exists.}
+with \code{hbf_outlier == "valid"} count for HBF, when that column exists, and
+rows with \code{len_source == "imputed"} do not count for length.}
 
 \item{cluster}{Cluster label of each row of \code{data}.}
 }

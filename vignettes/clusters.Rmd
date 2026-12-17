@@ -83,8 +83,8 @@ format.
 pca_method             <- "n_components" # Used when n_pc = 0: "threshold" or "n_components"
 pca_variance_threshold <- 0.7            # Used only when pca_method = "threshold"
 
-# Length sources not used (values of len_source), e.g. "aggregated_allyear".
-# character(0) uses every length that is not missing.
+# Other length sources not used (values of len_source), e.g. "aggregated_allyear".
+# Missing and imputed lengths are never used.
 len_exclude            <- character(0)
 
 # kmeans / gap statistic parameters (sized for the mock data; for the full
@@ -120,8 +120,8 @@ fit.
 
 `prepareClusterData()` recomputes the fractions, and drops the rows without a
 valid HBF (`hbf_outlier`) or without a length when the scenario uses these
-variables. Every length that is not missing is used, whatever its origin
-(`len_source`); `len_exclude` removes chosen origins.
+variables. Lengths with `len_source == "imputed"` are not used either; every other
+origin is, and `len_exclude` removes chosen ones.
 
 ```{r select_prepare_vars}
 pca_select <- selectScenario(scenario)

@@ -22,13 +22,12 @@ or the path to the \code{cluster_diagnostics.RDS} file it saved.}
 \item{data}{\code{NULL} (default) to reload the data from
 \code{diagnostics$data_path}, or the data given to \code{\link[=runClustering]{runClustering()}}.}
 
-\item{use_imputed}{Keep the HBF values with \code{hbf_outlier != "valid"}.
-Default \code{FALSE}.}
+\item{use_imputed}{Keep the imputed values: lengths labelled \code{"imputed"},
+and HBF with \code{hbf_outlier != "valid"}. Default \code{FALSE}.}
 
-\item{len_exclude}{Values of \code{len_source} whose lengths are not used, e.g.
-\code{"aggregated_allyear"}. \code{NULL} (default): those excluded from the
-clustering (\code{len_exclude} of \code{\link[=runClustering]{runClustering()}}). \code{character(0)} uses
-every length.}
+\item{len_exclude}{Other values of \code{len_source} whose lengths are not used,
+e.g. \code{"aggregated_allyear"}. \code{NULL} (default): those excluded from the
+clustering (\code{len_exclude} of \code{\link[=runClustering]{runClustering()}}). \code{character(0)}: none.}
 
 \item{verbose}{Print the length sources used, and warn about what the data
 must be for the focal species. Default \code{TRUE}.}
@@ -45,10 +44,10 @@ years (\code{\link[=fitRows]{fitRows()}}), and adds the columns the breakpoint f
 (copy of \code{ymd}) and \code{year}.
 }
 \details{
-Values that are not used are set to \code{NA}: lengths whose \code{len_source} is in
-\code{len_exclude}, and HBF with \code{hbf_outlier != "valid"} (unless
-\code{use_imputed = TRUE}). These values are left out of the series, so
-every table computed from these rows describes the values behind the
+Values that are not used are set to \code{NA}: lengths whose \code{len_source} is
+\code{"imputed"} (unless \code{use_imputed = TRUE}) or in \code{len_exclude}, and HBF with
+\code{hbf_outlier != "valid"} (unless \code{use_imputed = TRUE}). These values are
+left out of the series, so every table computed from these rows describes the values behind the
 series. The rows themselves are kept: CPUE, flags and positions use them.
 }
 \examples{

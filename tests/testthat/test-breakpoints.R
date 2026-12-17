@@ -203,17 +203,23 @@ test_that("aggregateClusterTimeSeries() leaves out excluded lengths and invalid 
 		mean_hbf    = c(10, 20, 90),
 		len_source  = c("operational", "operational", "imputed"),
 		hbf_outlier = c("valid", "valid", "imputed"))
-	expect_message(out <- aggregateClusterTimeSeries(df), "operational 2, imputed 1")
-	expect_equal(out$mean_len, 140)                     # every length by default
+	expect_message(out <- aggregateClusterTimeSeries(df), "operational 2\\. Excluded: imputed 1")
+	expect_equal(out$mean_len, 110)                     # no imputed length
+	expect_equal(out$n_len, 2)
 	expect_equal(out$mean_hbf, 15)                      # valid HBF only
 	expect_equal(out$CPUE, 10)                          # CPUE uses every row
-	expect_message(ex <- aggregateClusterTimeSeries(df, len_exclude = "imputed"), "Excluded: imputed 1")
-	expect_equal(ex$mean_len, 110)
-	expect_equal(ex$n_len, 2)
-	expect_equal(aggregateClusterTimeSeries(df, use_imputed = TRUE, verbose = FALSE)$n_hbf, 3)
+	## excluding another source does not bring the imputed lengths back
+	df2 <- transform(df, len_source = c("operational", "aggregated", "imputed"))
+	ex  <- aggregateClusterTimeSeries(df2, len_exclude = "aggregated", verbose = FALSE)
+	expect_equal(ex$mean_len, 100)
+	all <- aggregateClusterTimeSeries(df, use_imputed = TRUE, verbose = FALSE)
+	expect_equal(all$n_hbf, 3)
+	expect_equal(all$mean_len, 140)
+	## every length is used without len_source
+	expect_equal(aggregateClusterTimeSeries(df[names(df) != "len_source"], verbose = FALSE)$mean_len, 140)
 
 	## a month with only excluded values gets NA, not 0
-	expect_true(is.na(aggregateClusterTimeSeries(df[3, ], len_exclude = "imputed", verbose = FALSE)$mean_len))
+	expect_true(is.na(aggregateClusterTimeSeries(df[3, ], verbose = FALSE)$mean_len))
 	expect_error(aggregateClusterTimeSeries(df[names(df) != "len_source"], len_exclude = "imputed"), "len_source")
 })
 

@@ -11,9 +11,9 @@ prepareClusterData(data, scenario, len_exclude = NULL, tokens = NULL)
 
 \item{scenario}{Scenario string, as passed to \code{\link[=selectScenario]{selectScenario()}}.}
 
-\item{len_exclude}{Values of \code{len_source} whose lengths are not used, e.g.
-\code{"aggregated_allyear"}. \code{NULL} (default) uses every length that is not
-missing. Only acts on scenarios that use length.}
+\item{len_exclude}{Other values of \code{len_source} whose lengths are not used,
+e.g. \code{"aggregated_allyear"}. Missing lengths and those labelled
+\code{"imputed"} are never used. Only acts on scenarios that use length.}
 
 \item{tokens}{Additional tokens, as in \code{\link[=selectScenario]{selectScenario()}}.}
 }
@@ -30,7 +30,7 @@ clustering and the diagnostics use exactly the same rows:
 (\code{\link[=recalcSpeciesFractions]{recalcSpeciesFractions()}});
 \item if the scenario uses HBF, keep rows with \code{hbf_outlier == "valid"};
 \item if the scenario uses length, drop rows without a length, and rows
-whose \code{len_source} is in \code{len_exclude};
+whose \code{len_source} is \code{"imputed"} or in \code{len_exclude};
 \item convert the logical columns of \code{tokens} to 0 and 1, and drop the rows
 where a column of \code{tokens} is missing.
 }

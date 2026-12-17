@@ -203,7 +203,7 @@ plotClusterShare <- function(data, cluster, weight = "E", cell_size = 1, ncol = 
 #'
 #' Values per cell: CPUE = `sum(<species>_n) / sum(E)` (all rows); mean length
 #' weighted by `<species>_n` (rows with a length and catch of the species, sources in
-#' `len_exclude` left out); mean HBF = row mean (valid HBF only when
+#' `len_exclude` and imputed lengths left out); mean HBF = row mean (valid HBF only when
 #' `hbf_outlier` is present).
 #'
 #' @inheritParams plotDominance
@@ -216,8 +216,9 @@ plotClusterShare <- function(data, cluster, weight = "E", cell_size = 1, ncol = 
 #' @param clusters Clusters drawn (all by default). The colour scale is
 #'   still computed from all clusters, so maps drawn in several groups share
 #'   one scale.
-#' @param len_exclude Values of `len_source` whose lengths are left out of
-#'   the mean length maps. `NULL` (default) uses every length.
+#' @param len_exclude Other values of `len_source` whose lengths are left out
+#'   of the mean length maps, in addition to `"imputed"`. Default `NULL`
+#'   (none).
 #' @param species Focal species. `NULL` (default): the species attached to
 #'   `data` by [clusterData()], otherwise `"yft"`.
 #' @param profiles Add longitude and latitude profiles (needs `patchwork`).

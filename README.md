@@ -48,9 +48,9 @@ One row per set, or per vessel, month and cell, with these columns:
 | `mean_len`, `len_source` | mean length (cm) of the focal species, and its origin | reports, `len` |
 | `flag` | flag of the vessel | reports |
 
-`mockLonglineData()` gives an example. Missing lengths are always left out. Every
-other length is used, and the origins are printed; leave some out with
-`len_exclude`, e.g. `len_exclude = "aggregated_allyear"`, in `runClustering()`,
+`mockLonglineData()` gives an example. Missing lengths, and lengths with
+`len_source == "imputed"`, are left out. Every other length is used, and the
+origins are printed; leave more out with `len_exclude`, e.g. `len_exclude = "aggregated_allyear"`, in `runClustering()`,
 `clusterReport()` or `breakpointReport()`.
 
 ## Focal species

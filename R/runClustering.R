@@ -38,22 +38,18 @@
 		   " Rows without length: ", sum(!has), ".")
 }
 
-## Checks a `len_exclude` value against the data.
-.checkLenExclude <- function(data, len_exclude) {
+## Length sources left out: those of `len_exclude`, checked against the data,
+## and "imputed" when the data have such lengths (unless `use_imputed`).
+.checkLenExclude <- function(data, len_exclude, use_imputed = FALSE) {
 	if (length(len_exclude) && !"len_source" %in% names(data))
 		stop("len_exclude needs a column 'len_source' in the data")
-	as.character(len_exclude)
-}
-
-## Length sources excluded by a clustering. Files saved before `len_exclude`
-## existed were clustered without the rows labelled "imputed" when the
-## scenario used length.
-.clusteringLenExclude <- function(diagnostics) {
-	if ("len_exclude" %in% names(diagnostics$settings)) diagnostics$settings$len_exclude else "imputed"
+	len_exclude <- as.character(len_exclude)
+	if (use_imputed) return(setdiff(len_exclude, "imputed"))
+	if ("imputed" %in% data[["len_source"]]) union("imputed", len_exclude) else len_exclude
 }
 
 ## Length sources excluded from a report: the given value, or the one of the
-## clustering (none for files saved before `len_exclude` existed).
+## clustering.
 .reportLenExclude <- function(diagnostics, len_exclude) {
 	if (is.null(len_exclude)) diagnostics$settings[["len_exclude"]] else len_exclude
 }
@@ -68,7 +64,7 @@
 #'     ([recalcSpeciesFractions()]);
 #'   \item if the scenario uses HBF, keep rows with `hbf_outlier == "valid"`;
 #'   \item if the scenario uses length, drop rows without a length, and rows
-#'     whose `len_source` is in `len_exclude`;
+#'     whose `len_source` is `"imputed"` or in `len_exclude`;
 #'   \item convert the logical columns of `tokens` to 0 and 1, and drop the rows
 #'     where a column of `tokens` is missing.
 #' }
@@ -76,9 +72,9 @@
 #'
 #' @param data A data frame in the `seafisheries` output format.
 #' @param scenario Scenario string, as passed to [selectScenario()].
-#' @param len_exclude Values of `len_source` whose lengths are not used, e.g.
-#'   `"aggregated_allyear"`. `NULL` (default) uses every length that is not
-#'   missing. Only acts on scenarios that use length.
+#' @param len_exclude Other values of `len_source` whose lengths are not used,
+#'   e.g. `"aggregated_allyear"`. Missing lengths and those labelled
+#'   `"imputed"` are never used. Only acts on scenarios that use length.
 #' @param tokens Additional tokens, as in [selectScenario()].
 #'
 #' @return `data` with the fractions recomputed and the invalid rows
@@ -175,9 +171,9 @@ prepareClusterData <- function(data, scenario, len_exclude = NULL, tokens = NULL
 #'   minus one, [nSpeciesComponents()]) or `"threshold"` (enough components
 #'   to explain `pca_variance_threshold` of the variance).
 #' @param pca_variance_threshold Used when `pca_method = "threshold"`.
-#' @param len_exclude Values of `len_source` whose lengths are not used
-#'   ([prepareClusterData()]). `NULL` (default) uses every length that is not
-#'   missing. Saved in the diagnostics, and applied by default by
+#' @param len_exclude Other values of `len_source` whose lengths are not used
+#'   ([prepareClusterData()]). Missing lengths and those labelled `"imputed"`
+#'   are never used. Saved in the diagnostics, and applied by default by
 #'   [clusterReport()] and [breakpointReport()].
 #' @param fit_years Years used to fit the scaling, the PCA and kmeans,
 #'   `c(first, last)`. Rows outside are only assigned to the clusters.
@@ -232,12 +228,14 @@ runClustering <- function(data, scenario, outdir = NULL,
 	if (!is.null(order_by)) order_by <- .orderBy(order_by, species)
 	settings <- list(scenario = scenario, species = species, n_pc = n_pc, pca_method = pca_method,
 					 pca_variance_threshold = pca_variance_threshold,
-					 len_exclude = as.character(len_exclude),
+					 len_exclude = character(0),
 					 fit_years = fit_years, sample_no = sample_no,
 					 kmeans_set = kmeans_set, max_k = max_k, iter_max = iter_max,
 					 nstart = nstart, B = B, order_by = order_by, seed = seed)
 
 	input <- .readClusterInput(data)
+	if ("len_source" %in% names(input$df)) len_exclude <- .checkLenExclude(input$df, len_exclude)
+	settings$len_exclude <- as.character(len_exclude)
 	df    <- prepareClusterData(input$df, scenario, len_exclude, tokens)
 	vars  <- selectScenario(scenario, tokens)
 	order_cols <- if (!is.null(order_by)) sub("_frac$", "_n", order_by)
@@ -403,7 +401,7 @@ clusterData <- function(diagnostics, data = NULL) {
 		warning("The data file changed since the clustering (different MD5 checksum): ",
 				input$path)
 	scenario <- diagnostics$scenario
-	df <- prepareClusterData(input$df, scenario, .clusteringLenExclude(diagnostics), diagnostics$tokens)
+	df <- prepareClusterData(input$df, scenario, diagnostics$settings[["len_exclude"]], diagnostics$tokens)
 	if (nrow(df) != nrow(diagnostics$cluster_k))
 		stop("The prepared data have ", nrow(df), " rows; the clustering had ",
 			 nrow(diagnostics$cluster_k), ". This is not the clustered dataset.")

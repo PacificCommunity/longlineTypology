@@ -76,11 +76,11 @@ split over several figures sharing one colour scale).}
 
 \item{quiet}{Passed to \code{\link[rmarkdown:render]{rmarkdown::render()}}.}
 
-\item{len_exclude}{Values of \code{len_source} whose lengths are left out of
-the tables, the mean length maps and the mean length series. \code{NULL}
+\item{len_exclude}{Other values of \code{len_source} whose lengths are left out
+of the tables, the mean length maps and the mean length series. \code{NULL}
 (default): those excluded from the clustering (\code{len_exclude} of
-\code{\link[=runClustering]{runClustering()}}). \code{character(0)} uses every length. The sources used
-are printed and written in the report.}
+\code{\link[=runClustering]{runClustering()}}). \code{character(0)}: none. Lengths labelled \code{"imputed"}
+are never used. The sources used are printed and written in the report.}
 
 \item{top_n}{Flags listed in the flag table; the others are summed.}
 

@@ -12,7 +12,8 @@
 #'
 #' @param data A data frame with the column `E` (effort), and optionally
 #'   `<species>_n`, `ymd`, `mean_hbf`, `mean_len` and `latitude`. Only rows
-#'   with `hbf_outlier == "valid"` count for HBF, when that column exists.
+#'   with `hbf_outlier == "valid"` count for HBF, when that column exists, and
+#'   rows with `len_source == "imputed"` do not count for length.
 #' @param cluster Cluster label of each row of `data`.
 #'
 #' @return A data frame, one row per cluster: `cluster`, `rows`, `rows_pct`,
@@ -32,6 +33,8 @@ clusterTable <- function(data, cluster) {
 	lev <- sort(unique(cluster[!is.na(cluster)]))
 	if ("mean_hbf" %in% names(data) && "hbf_outlier" %in% names(data))
 		data$mean_hbf[!data$hbf_outlier %in% "valid"] <- NA
+	if ("mean_len" %in% names(data) && "len_source" %in% names(data))
+		data$mean_len[data$len_source %in% "imputed"] <- NA
 
 	out <- do.call(rbind, lapply(lev, function(cl) {
 		d   <- data[cluster %in% cl, , drop = FALSE]

@@ -234,9 +234,9 @@ runClustering(data_file, "sp_hbf_latabs", species = "bet",
 
 # Origin of the lengths
 
-`len_source` gives the origin of each length. By default every length that is not
-missing is used, and the sources are printed. `len_exclude` leaves some out, for
-instance lengths borrowed from other years, which can hide a change:
+`len_source` gives the origin of each length. Missing lengths and those labelled
+`"imputed"` are left out; every other length is used, and the sources are printed.
+`len_exclude` leaves out other sources, for instance lengths borrowed from other years, which can hide a change:
 
 ```{r len_exclude}
 series <- aggregateClusterTimeSeries(transform(dat, cluster = cl),

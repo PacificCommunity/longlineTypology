@@ -71,20 +71,22 @@ utils::globalVariables(c("x", "start_date", "end_plot", "lab"))
 #' are pooled. Not a general-purpose cluster summary: see
 #' [summaryClusters()] for per-cluster (not per-month) statistics.
 #'
-#' Missing lengths are ignored. Lengths from the sources listed in
-#' `len_exclude` and HBF values that were not reported (`hbf_outlier`) are
-#' set to `NA` before averaging, whatever the clustering scenario, so each
-#' monthly value rests on the remaining rows only. A (cluster, month) with
+#' Missing lengths are ignored. Lengths labelled `"imputed"` in `len_source`
+#' or from the sources listed in `len_exclude`, and HBF values that were not
+#' reported (`hbf_outlier`), are set to `NA` before averaging, whatever the
+#' clustering scenario, so each monthly value rests on the remaining rows only. A (cluster, month) with
 #' no remaining row gets `NA`, which the breakpoint analysis drops. CPUE is
-#' not affected. If `hbf_outlier` is absent, every HBF value is used.
+#' not affected. If `len_source` or `hbf_outlier` is absent, every value of
+#' that variable is used.
 #'
 #' @param df Data frame with `cluster`, `ymd`, `<species>_n`, `E`, `mean_len`,
 #'   `mean_hbf` columns, and optionally `len_source` and `hbf_outlier`.
 #'   Missing `mean_len` / `mean_hbf` values are ignored.
-#' @param use_imputed Use every HBF value, whatever its `hbf_outlier`.
-#'   Default `FALSE`.
-#' @param len_exclude Values of `len_source` whose lengths are left out, e.g.
-#'   `"aggregated_allyear"`. `NULL` (default) uses every length.
+#' @param use_imputed Also use the imputed values: lengths labelled
+#'   `"imputed"`, and every HBF value whatever its `hbf_outlier`. Default
+#'   `FALSE`.
+#' @param len_exclude Other values of `len_source` whose lengths are left out,
+#'   e.g. `"aggregated_allyear"`. Default `NULL` (none).
 #' @param hbf_valid Character, values of `hbf_outlier` marking a reported
 #'   HBF (default `"valid"`). Rows with any other value are left out of
 #'   `mean_hbf`.
@@ -113,7 +115,7 @@ aggregateClusterTimeSeries <- function(df, use_imputed = FALSE, len_exclude = NU
 									   hbf_valid = "valid", verbose = TRUE, species = NULL) {
 	species <- .speciesOf(species, df)
 	sp_n    <- .catchCol(df, species)
-	len_exclude <- .checkLenExclude(df, len_exclude)
+	len_exclude <- .checkLenExclude(df, len_exclude, use_imputed)
 	if (verbose) message("CPUE: ", sp_n, " / E. ", .lenSourceText(df, len_exclude))
 	## One group per cluster and calendar month; the breakpoint analysis
 	## indexes the series by month (.bpMonthIdx()).

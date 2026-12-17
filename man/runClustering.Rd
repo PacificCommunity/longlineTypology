@@ -50,9 +50,9 @@ to explain \code{pca_variance_threshold} of the variance).}
 
 \item{pca_variance_threshold}{Used when \code{pca_method = "threshold"}.}
 
-\item{len_exclude}{Values of \code{len_source} whose lengths are not used
-(\code{\link[=prepareClusterData]{prepareClusterData()}}). \code{NULL} (default) uses every length that is not
-missing. Saved in the diagnostics, and applied by default by
+\item{len_exclude}{Other values of \code{len_source} whose lengths are not used
+(\code{\link[=prepareClusterData]{prepareClusterData()}}). Missing lengths and those labelled \code{"imputed"}
+are never used. Saved in the diagnostics, and applied by default by
 \code{\link[=clusterReport]{clusterReport()}} and \code{\link[=breakpointReport]{breakpointReport()}}.}
 
 \item{fit_years}{Years used to fit the scaling, the PCA and kmeans,

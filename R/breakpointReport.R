@@ -14,22 +14,21 @@ utils::globalVariables(c("label", "end_plot", "start_date"))
 #' `cluster` (ordered labels of [clusterLabels()] for K = `k`), `date`
 #' (copy of `ymd`) and `year`.
 #'
-#' Values that are not used are set to `NA`: lengths whose `len_source` is in
-#' `len_exclude`, and HBF with `hbf_outlier != "valid"` (unless
-#' `use_imputed = TRUE`). These values are left out of the series, so
-#' every table computed from these rows describes the values behind the
+#' Values that are not used are set to `NA`: lengths whose `len_source` is
+#' `"imputed"` (unless `use_imputed = TRUE`) or in `len_exclude`, and HBF with
+#' `hbf_outlier != "valid"` (unless `use_imputed = TRUE`). These values are
+#' left out of the series, so every table computed from these rows describes the values behind the
 #' series. The rows themselves are kept: CPUE, flags and positions use them.
 #'
 #' @inheritParams fitRows
 #' @param k Number of clusters (one of `names(diagnostics$kmeans_full)`).
 #' @param data `NULL` (default) to reload the data from
 #'   `diagnostics$data_path`, or the data given to [runClustering()].
-#' @param use_imputed Keep the HBF values with `hbf_outlier != "valid"`.
-#'   Default `FALSE`.
-#' @param len_exclude Values of `len_source` whose lengths are not used, e.g.
-#'   `"aggregated_allyear"`. `NULL` (default): those excluded from the
-#'   clustering (`len_exclude` of [runClustering()]). `character(0)` uses
-#'   every length.
+#' @param use_imputed Keep the imputed values: lengths labelled `"imputed"`,
+#'   and HBF with `hbf_outlier != "valid"`. Default `FALSE`.
+#' @param len_exclude Other values of `len_source` whose lengths are not used,
+#'   e.g. `"aggregated_allyear"`. `NULL` (default): those excluded from the
+#'   clustering (`len_exclude` of [runClustering()]). `character(0)`: none.
 #' @param verbose Print the length sources used, and warn about what the data
 #'   must be for the focal species. Default `TRUE`.
 #'
@@ -54,7 +53,7 @@ breakpointData <- function(diagnostics, k, data = NULL, use_imputed = FALSE, len
 	data <- data[fitRows(diagnostics, data), , drop = FALSE]
 	data$date <- data$ymd
 	data$year <- as.integer(format(data$ymd, "%Y"))
-	len_exclude <- .checkLenExclude(data, .reportLenExclude(diagnostics, len_exclude))
+	len_exclude <- .checkLenExclude(data, .reportLenExclude(diagnostics, len_exclude), use_imputed)
 	len_sources <- .lenSourceText(data, len_exclude)
 	species <- .diagSpecies(diagnostics)
 	if (verbose) {
